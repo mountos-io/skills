@@ -81,7 +81,7 @@ provider-defined roles; appserv treats any role other than `user` as system-admi
 with no matching account user required. If the deployment's operator app is the mountOS
 admin dashboard (https://github.com/mountos-io/mountos-admin-client), prefer that over
 scripting an Admin API user for the operator's own first login: mint a Provider-signed
-sign-in token (EdDSA JWT, `aud=mountos/dashboard`, `role=superadmin`, ~60s TTL) and open
+sign-in token (ML-DSA-44 JWT, `aud=mountos/dashboard`, `role=superadmin`, ~60s TTL) and open
 `<dashboard>/?token=<jwt>`. The dashboard ships a browser tool for exactly this,
 `/tools/generate-login-token`. Paste the Provider signing seed into that tab (it stays
 client-side, never sent anywhere) instead of writing the JWT by hand. It is a manual,

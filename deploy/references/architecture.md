@@ -78,7 +78,7 @@ Read the diagram this way:
 flowchart LR
   subgraph CONTROL["Control plane"]
     ADMIN["operator app or admin dashboard"]
-    API["appserv Admin API<br/>Ed25519-signed JWT"]
+    API["appserv Admin API<br/>ML-DSA-44-signed JWT"]
     ADMIN -->|"HTTPS"| API
   end
 
@@ -99,7 +99,7 @@ flowchart LR
 
 The two planes use different credentials and never share them:
 
-- **Control plane.** The operator's Ed25519 admin private key signs a short-lived JWT for
+- **Control plane.** The operator's ML-DSA-44 admin private key signs a short-lived JWT for
   the Admin API. This key is the root credential for the deployment.
 - **Data plane.** A per-volume access key pair, an id and a secret, authenticates the
   client. The same pair serves the filesystem mount, the S3 gateway, the WebHDFS gateway,

@@ -11,6 +11,10 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the operational guidance
 changed.
 
+## 1.0.1
+
+- The user-mapping reference says that every SDK signs an ML-DSA-44 JWT for the Admin API.
+
 ## 1.0.0
 
 First release. Split out of the `deploy` skill, which was serving two different readers: an

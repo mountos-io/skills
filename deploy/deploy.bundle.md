@@ -1,4 +1,4 @@
-# mountOS deploy skill (single-file bundle, version 1.3.1)
+# mountOS deploy skill (single-file bundle, version 1.3.2)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -271,7 +271,7 @@ Read the diagram this way:
 flowchart LR
   subgraph CONTROL["Control plane"]
     ADMIN["operator app or admin dashboard"]
-    API["appserv Admin API<br/>Ed25519-signed JWT"]
+    API["appserv Admin API<br/>ML-DSA-44-signed JWT"]
     ADMIN -->|"HTTPS"| API
   end
 
@@ -292,7 +292,7 @@ flowchart LR
 
 The two planes use different credentials and never share them:
 
-- **Control plane.** The operator's Ed25519 admin private key signs a short-lived JWT for
+- **Control plane.** The operator's ML-DSA-44 admin private key signs a short-lived JWT for
   the Admin API. This key is the root credential for the deployment.
 - **Data plane.** A per-volume access key pair, an id and a secret, authenticates the
   client. The same pair serves the filesystem mount, the S3 gateway, the WebHDFS gateway,
@@ -788,7 +788,7 @@ provider-defined roles; appserv treats any role other than `user` as system-admi
 with no matching account user required. If the deployment's operator app is the mountOS
 admin dashboard (https://github.com/mountos-io/mountos-admin-client), prefer that over
 scripting an Admin API user for the operator's own first login: mint a Provider-signed
-sign-in token (EdDSA JWT, `aud=mountos/dashboard`, `role=superadmin`, ~60s TTL) and open
+sign-in token (ML-DSA-44 JWT, `aud=mountos/dashboard`, `role=superadmin`, ~60s TTL) and open
 `<dashboard>/?token=<jwt>`. The dashboard ships a browser tool for exactly this,
 `/tools/generate-login-token`. Paste the Provider signing seed into that tab (it stays
 client-side, never sent anywhere) instead of writing the JWT by hand. It is a manual,

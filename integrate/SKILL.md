@@ -1,7 +1,7 @@
 ---
 name: integrate
 description: Add mountOS storage under a product that already has customers, users, and an identity provider. Use for mapping an existing user base onto mountOS accounts, users, volumes, and access keys with the Admin SDK; for deciding between long-lived and short-lived credentials; for choosing between the filesystem mount, the S3 gateway, the WebHDFS gateway, the Kubernetes CSI driver, and the change-event feed for a given workload; and for onboarding an existing customer base without rebuilding identity or exposing the operator root key.
-version: 1.0.0
+version: 1.0.1
 license: Apache-2.0
 ---
 

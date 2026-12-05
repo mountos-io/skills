@@ -1,4 +1,4 @@
-# mountOS integrate skill (single-file bundle, version 1.0.0)
+# mountOS integrate skill (single-file bundle, version 1.0.1)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -295,7 +295,7 @@ Practical points:
 | Rust | the `mountos-admin-sdk` crate |
 | Anything else | generate from `api.yaml`, or call the REST API directly using `api.md` |
 
-All of them sign an Ed25519 JWT for the Admin API. The server clients sign locally and cache
+All of them sign an ML-DSA-44 JWT for the Admin API. The server clients sign locally and cache
 the token for slightly under its lifetime, so token minting is not a per-request cost.
 
 ### Data-plane integration, briefly

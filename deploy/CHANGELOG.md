@@ -11,6 +11,11 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the operational guidance
 changed.
 
+## 1.3.2
+
+- The architecture reference says that the admin private key that signs the Admin API JWT is an ML-DSA-44 key.
+- The runbook says that the dashboard sign-in token is an ML-DSA-44 JWT.
+
 ## 1.3.1
 
 - Stage 6 says that the Linux client install also installs `pfkit` with its own version, that
