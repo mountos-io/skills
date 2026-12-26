@@ -131,10 +131,10 @@ sequenceDiagram
   OP->>SDK: list the region's metadata clusters
   SDK-->>OP: metadata cluster uno exportId, the UUID the fleet needs
 
+  OP->>TF: make region-bootstrap
+  TF->>TF: seed region secrets, fan out service verifiers
   OP->>TF: set metadata cluster id, make apply
   TF->>DS: boot mountos.data and mountos.gc
-  OP->>TF: make region-bootstrap
-  TF->>DS: seed region secrets, fan out service verifiers
   DS->>HUB: register over internal RPC
   HUB-->>OP: metadata cluster uno ready, nodes healthy
 

@@ -136,7 +136,7 @@ by its absolute GitHub URL.
 
 ## Coverage and honesty
 
-The AWS templates have been applied to a real account and mounted from outside the network.
+An earlier version of the AWS templates ran in a real account, with a mount from outside the network. The current version is checked locally only.
 The GCP and Azure templates are provided and must be verified by the operator. The service
 behaviour is shared across clouds, so the failure modes apply everywhere.
 [deploy/references/clouds.md](deploy/references/clouds.md) states what to check when you apply

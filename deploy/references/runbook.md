@@ -35,28 +35,37 @@ git clone https://github.com/mountos-io/deployment.git
 packages, the client, and the admin SDK each have their own version, and a release can publish
 some packages and not others. Set versions in `terraform.tfvars`:
 
-| Variable | Packages |
-| --- | --- |
-| `hub_version` | mountos.hub |
-| `data_version` | mountos.data and mountos.gc |
-| `block_version` | mountos.block |
-| `client_version` | the mountos client |
-| `pfkit_version` | mountos.pfkit |
+| Variable | Packages | Clouds |
+| --- | --- | --- |
+| `hub_version` | mountos.hub | all |
+| `data_version` | mountos.data and mountos.gc | all |
+| `block_version` | mountos.block | all |
+| `client_version` | the mountos client on the test client | AWS |
+| `pfkit_version` | mountos.pfkit | AWS |
 
 Each one is empty by default, which installs the latest version. `mos_version` is the fallback
 for an empty `hub_version`, `data_version`, `block_version`, or `client_version`, and not for
-`pfkit_version`. Set a version only when that package has it. Check with
-`curl -fsSL https://mountos.sh/install | bash -s -- --pkg <package> --list`. Record the versions
-that were installed. Never set a version below the one that already runs.
+`pfkit_version`. A version value cannot contain `+`. With an empty value or `latest`, a new
+release does not change the plan. To upgrade, set an exact number. List the published versions
+with `curl -fsSL https://mountos.sh/install | bash -s -- --list --pkg <package>`. Set a version
+only when that package has it. Record the installed versions. Never set a version below the one
+that runs.
 
-Older instructions mention cloning a release tag or installing `--pkg deploy`. Neither works
-yet: the repository publishes no tags and `deploy` is not a published installer package.
-Clone the default branch. The `mos-verify` and `mos-keygen` helpers are likewise unpublished,
-and the make targets build them from source automatically.
+In production mode, set `mos_installer_sha256` to the checksum of the installer that you
+reviewed (`curl -fsSL https://mountos.sh/install | shasum -a 256`). Without it, a node installs
+nothing. Update the value at each installer change. If you do not, each new node stops at boot.
+A new value changes every node template, so run `make block-roll` before `make apply`. See
+[Versions and checksums](https://github.com/mountos-io/deployment#versions-and-checksums). The admin dashboard also needs
+`admin_client_commit` in production mode.
+
+Clone the default branch. The repository has no release tags, and `deploy` is not an installer
+package. The key and verify helpers are not published. The make targets build them from source,
+so the operator host needs Go.
 
 ```
 make interview          # scaffolds answers.env
-# fill answers.env and clouds/<cloud>/terraform/terraform.tfvars
+# fill answers.env, backend.tf, and terraform.tfvars in clouds/<cloud>/terraform
+make validate
 make plan
 make apply
 make bootstrap          # generates keys, seeds the secret store
@@ -66,18 +75,25 @@ make verify
 Notes that are easy to miss:
 
 - Set a remote state backend before the first apply. The sample is `backend.tf.sample`.
+- For the first apply, set `dataserv_count = 0` and `block_enable = false`, and leave
+  `region_cluster_id` empty.
+- **Azure only:** make the certificate of the hub nodes with `CLOUD=azure make hub-cert` before
+  the first full apply, and set `hub_backend_ca_pem`. See
+  [Quick start](https://github.com/mountos-io/deployment#quick-start) and [Hub server certificate](https://github.com/mountos-io/deployment#hub-server-certificate-azure).
 - `make bootstrap` runs **after** `make apply`, never before. On GCP the apply owns the
   empty secret containers, so seeding first makes the later apply fail with an
   already-exists error.
 - `make bootstrap` writes fresh keys into `secrets.local.json`. The `admin_private` key in
   that file is the operator root credential. It stays offline. It is never committed and
   never pasted anywhere.
-- For a provisioned database, no DSN is ever a Terraform value. Terraform outputs the host
-  plus a reference to the stored password, and the seed script fetches the password itself.
-  **On AWS only**, the platform owns and rotates that password, so it never enters Terraform
-  state. On GCP and Azure the master password is a Terraform value and is present in state.
-  Bringing your own database avoids this on every cloud. See
-  [clouds.md](clouds.md), item 4.
+- For a provisioned database, no DSN is a Terraform value. Copy the database values that
+  `terraform output` shows into `answers.env` before `make bootstrap`. The seed script fetches
+  the password itself. **On AWS**, Terraform does not keep the password. It is in AWS Secrets
+  Manager. On GCP and Azure the master password is a Terraform value and is present in state.
+  A database that you bring avoids this on every cloud. See [clouds.md](clouds.md), item 4.
+- **AWS, a deployment that an older copy of the package made:** the first apply changes the
+  password of the provisioned databases. Follow
+  [AWS database password change](https://github.com/mountos-io/deployment#aws-database-password-change) before you apply.
 
 **Assertion:** `make verify` is green. The hub answers `https://<hub_domain>/api/v1/*`,
 rejects an unauthenticated call, and accepts a signed admin call.
@@ -128,13 +144,17 @@ metadata-cluster-scoped service registers into it. That happens in stage 4.
 
 ## Stage 4: region services
 
-Put the metadata cluster id into the Terraform variables, along with the mountos.data count, the
-arena size, and the region database and secret-store choices. Then:
+Seed the region secret store first. Then give Terraform the metadata cluster id, the
+mountos.data count, the arena size, and the region database and secret-store choices:
 
 ```
-make apply              # provisions the region database and the mountos.data fleet
-make region-bootstrap   # seeds the region store, fans out service verifiers both ways
+make region-bootstrap   # seeds the region store, exchanges service verifiers both ways
+# set region_cluster_id and dataserv_count in terraform.tfvars
+make apply              # makes the mountos.data fleet
 ```
+
+For a provisioned region database, copy its values from `terraform output` into `answers.env`
+before `make region-bootstrap`.
 
 Decisions in this stage:
 
@@ -163,18 +183,17 @@ bucket or container, and register it as a storage record.
 4. Generate a volume access key pair for a user. The secret is returned once. The operator
    stores it; you do not.
 
-For block-backed volumes, provision a block storage first, which yields member ids, then
-enable mountos.block in the Terraform variables with those members. Skip mountos.block entirely for
-object-backed volumes.
+For block-backed volumes, create the block storage and register its copysets on the hub
+first. That yields the member ids. Then list each member in `block_members`, set
+`block_enable = true`, and apply. On AWS set `block_ami_id`, and on GCP set
+`block_machine_image`, before you enable block storage. Skip mountos.block for object-backed
+volumes.
 
-A block storage is a fleet of copysets, and every copyset is a fixed two-server pair. Once
-it is serving, do **not** upgrade it with a plain apply: the members are individual machines
-rather than an instance group, so one apply replaces both members at the same time and the
-pair goes down together. Roll them one at a time instead, keeping the other serving. The
-deployment package ships `make block-roll` for exactly this. On AWS, if `terraform plan` shows
-no replacement for a changed member, replace the members one at a time with
-`terraform apply -replace` (see Day 2). It does not apply to the upgrade
-from a release before 1.33 (see Day 2).
+A block storage is a fleet of copysets, and every copyset is a fixed two-server pair. A plain
+apply replaces all changed members at the same time, so both members of a pair go down
+together. When a plan replaces a member, run `make block-roll` first. It replaces one member at
+a time. It does not cover `clouds/azure/blockserv-only`. See
+[Block storage members](https://github.com/mountos-io/deployment#block-storage-members).
 
 **Assertion:** the volume reads back with the expected region, metadata cluster, and storage.
 
@@ -290,48 +309,55 @@ do these steps:
 
 ## Day 2
 
-- **Schema migration.** A release can change the database schema. The boot scripts run only
-  `db install`, and never migrate. Migrate as one operator step before the roll, with the server
-  packages of the new release and the environment of each service: `mountos.hub db migrate` for
-  the admin database, then `mountos.data db migrate` for each region. It is safe to repeat.
-- **Upgrade.** Read the release notes first. Migrate the schema. Then set the version variables
-  in `terraform.tfvars` and apply. The instance group or scale set replaces the nodes whose boot
-  script changed. With the versions empty and no change to the boot scripts, an apply replaces
-  nothing, so replace the nodes through your cloud. Block storage members are not in an instance
-  group, so upgrade them one at a time with `make block-roll`. Check `terraform plan` first. On
-  AWS, if it shows no replacement for a member, replace that member with `terraform
-  -chdir=clouds/aws/terraform apply -var-file=terraform.tfvars
-  -replace='aws_instance.blockserv["<member>"]'`, and wait for it to serve again before the next
-  one. Stored file data is not touched.
-- **Upgrade from a release before 1.33.** This needs a maintenance window. It is not a rolling
-  upgrade, and `make block-roll` does not apply to it. Servers of 1.33 refuse older clients and
-  older services. Do not apply the new deployment templates before the window: a changed boot
-  script replaces nodes. With its version variable empty, a node that the cloud replaces installs
-  the latest release, so do not let a node be replaced outside the window.
-  1. Unmount every mount that uses a temporary fork (`--temporary-fork`). Keep the old garbage collection service
-     (`gcserv`, unit `gcserv.service`) running until it has removed these forks, up to about 11 minutes after the last unmount, or longer
-     in a busy region. The migration refuses to run while such a fork is live.
-  2. Unmount all clients and stop all mountOS services, block storage members included
-     (the units `appserv.service`,
-     `dataserv.service`, `gcserv.service`, and `blockserv.service`). The
-     package has no target for this, and an instance group can replace a node whose service you
-     stop, so suspend that replacement first.
-  3. Install the new server packages with the installer on a hub host and on a node of each
-     region, and run the schema migration.
-  4. Resume the instance replacement. Set each version variable to the new release, or leave it
-     and `mos_version` empty. An older pin starts old services on the new schema. Replace every
-     node with the current deployment templates, block storage members included. On AWS, if the
-     plan shows no replacement for a block storage member, use `terraform
-     -chdir=clouds/aws/terraform apply -var-file=terraform.tfvars
-     -replace='aws_instance.blockserv["<member>"]'`. Then upgrade every client.
+The deployment package README is the full procedure for each upgrade. Read the release notes
+first. They name the order.
 
-  From 1.33 on, a plain version difference does not refuse a client or a server, so later
-  upgrades roll.
-- **Re-run anything.** `apply`, `bootstrap`, and `region-bootstrap` are all idempotent.
+- **Schema migration.** A release can change the database schema. A node never migrates the
+  database at boot. Migrate as one operator step, with the server packages of the new release
+  and the environment of each service: `mountos.hub db migrate` for the admin database, then
+  `mountos.data db migrate` for each region.
+- **Later releases** (when the notes allow a rolling upgrade). Keep each version variable at an
+  exact number, change one package at a time, and read `terraform plan` before each apply. The
+  order is: schema migration, `hub_version`, `data_version`, `block_version` (with
+  `make block-roll`), then the clients. See [Later releases](https://github.com/mountos-io/deployment#later-releases).
+  - AWS: the hub and data groups replace their nodes, also when a new node has no service.
+    [Check the first new node](https://github.com/mountos-io/deployment#check-the-first-new-node-aws).
+  - AWS with `appserv_direct_ip`: an apply does not upgrade the hub. See
+    [AWS hub with a direct address](https://github.com/mountos-io/deployment#aws-hub-with-a-direct-address).
+  - GCP: the data group does not replace its nodes by itself. Replace one node at a time.
+  - Azure (not tested in a cloud): an apply changes only the model of the scale set. Update and
+    reimage one instance at a time. See [Azure hub and data nodes](https://github.com/mountos-io/deployment#azure-hub-and-data-nodes).
+- **Upgrade from a release before 1.33.** This needs a maintenance window. It is not a rolling
+  upgrade. Servers of 1.33 refuse older clients and servers, the data nodes are all replaced,
+  and all services are down during the window. Follow
+  [1.32 to 1.33](https://github.com/mountos-io/deployment#132-to-133-maintenance-window) exactly. The outline is:
+  1. Before the window, set each version variable to an exact number, set
+     `mos_installer_sha256`, and read `make plan`. Do not apply.
+  2. Unmount the mounts that use a temporary fork and wait until the old garbage collector has
+     removed the forks. Then unmount all other mounts.
+  3. Stop the node groups from replacing nodes.
+  4. Stop the block storage members. Then stop and mask the services on the data nodes, then on
+     the hub.
+  5. Back up the admin database and each region database with `pg_dump`.
+  6. Migrate the schema with the new binaries, hub first, then each region.
+  7. Move the raft state of the old release away on every data node.
+  8. Do the cloud preparation of the README. Then apply the new templates: `make block-roll`,
+     then `make apply`. The first step that
+     replaces or deletes a node is the point of no return.
+  9. Start the node replacement again, as the README says for your cloud. Wait for the data
+     nodes to form their group, run `make verify`, then upgrade the clients.
+
+  If a step fails before the point of no return, see
+  [If a step fails](https://github.com/mountos-io/deployment#if-a-step-fails). After it, continue forward only.
+- **Re-run.** `make bootstrap` and `make region-bootstrap` can run again only on the host that
+  has `secrets.local.json` and `region-secrets.local.json`. Without these files they make new
+  keys, which breaks a running deployment. `make apply` can replace running nodes, so read the
+  plan first.
 - **Add capacity beyond the free tier.** Load a signed license through the Admin API. There
   is no redeploy.
 - **Changing instance configuration needs replacement, not restart.** Startup scripts run
-  once, at first boot. Editing the startup-script configuration of a running instance changes nothing on that
-  instance, and a stop and start does not re-run it. Force a replacement, or roll the
-  instance group or scale set. Note the converse: a stop and start preserves the private address, which
-  matters when other services have that address in their configuration.
+  once, at first boot. Editing the startup-script configuration of a running instance changes
+  nothing on that instance, and a stop and start does not re-run it. Force a replacement, or
+  roll the instance group or scale set. On Azure, reimage the instance. A stop and start keeps
+  the private address, which matters when other services have that address in their
+  configuration.

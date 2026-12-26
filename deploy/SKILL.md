@@ -1,7 +1,7 @@
 ---
 name: deploy
 description: Deploy, verify, and operate a self-hosted mountOS storage system, and mount its volumes. Use for any task that mentions mountOS, mountos.hub/mountos.data/mountos.gc/mountos.block, a mountOS hub, region, metadata cluster, storage, volume, or access key; for standing up mountOS on AWS, GCP, or Azure with the mountos-io/deployment Terraform package; for explaining or diagramming the mountOS architecture and how its components interact; for mounting a mountOS volume on Linux, macOS, or Windows, including /etc/fstab and the mount helper; and for diagnosing a deployment that looks healthy but does not work.
-version: 2.0.0
+version: 2.0.1
 license: Apache-2.0
 ---
 
@@ -121,8 +121,8 @@ starts. Do not treat "the command exited 0" as the assertion.
    its id.
 3. **Region.** Create the region, which auto-creates metadata cluster `uno`. Assertion: you
    can read back the metadata cluster id, a UUID. You need this value for the next stage.
-4. **Region services.** Put the metadata cluster id into the deployment configuration and
-   apply again, then seed the region secrets. Assertion: metadata cluster `uno` reports
+4. **Region services.** Seed the region secrets, then put the metadata cluster id into the
+   deployment configuration and apply again. Assertion: metadata cluster `uno` reports
    ready, and the node list shows every mountos.data and mountos.gc node healthy.
 5. **Storage and volume.** Register the object store as a storage, create a volume on it,
    then generate a volume access key pair. Assertion: the volume reads back and the key
@@ -137,8 +137,9 @@ and [references/verification.md](references/verification.md).
 ## Hard rules
 
 - **Never destroy a production deployment.** The deployment package has no destroy target
-  by design. `apply` and the bootstrap scripts converge forward and are safe to re-run.
-  Decommissioning is a separate human decision.
+  by design. `apply` can replace running nodes, so read the plan first. Run the bootstrap
+  scripts again only on the host that has their local secret files. Decommissioning is a
+  separate human decision.
 - **Never install or launch HashiCorp Vault as part of this flow**, and never suggest it.
   The supported secret stores are the cloud-native one (recommended) or a Vault the
   operator already brings and operates.
@@ -180,7 +181,7 @@ specific invariant rather than the general health check. See
 
 ## Provenance
 
-The operational content here comes from real bring-ups, not from review. The AWS templates
-have been applied to a real account and mounted from outside the network. The GCP and Azure
-templates are provided and must be verified by the operator. [references/clouds.md](references/clouds.md)
+The operational content here comes from real bring-ups, not from review. An earlier
+version of the AWS templates ran in a real account, with a mount from outside the network. The
+current version of all templates is checked locally only. The GCP and Azure templates are provided and must be verified by the operator. [references/clouds.md](references/clouds.md)
 states exactly what that means and what to check.

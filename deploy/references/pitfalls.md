@@ -32,13 +32,14 @@ the private address connects instantly.
 ## 2. `<svc> db install` is not idempotent
 
 It exits non-zero with "already installed" once the schema exists. That happens on a
-restart, on a replacement instance, and on the second node that shares the database. If it
-runs as a hard start pre-condition, the service is blocked forever after the first
-successful install.
+restart, on a replacement instance, and on the second node that shares the database. If each
+non-zero exit stops the start, the service is blocked after the first successful install.
 
-Make it best-effort. Under systemd, prefix the `ExecStartPre=` line with `-`. This affects
-mountos.hub against the admin database and mountos.data against the region database, and it only
-appears on the **second** start, so a first deploy looks fine.
+Accept only the "already installed" answer as success. Retry a different error a limited
+number of times, then stop the start and keep the log. Do not prefix the `ExecStartPre=` line
+with `-`, because that hides each error. The boot scripts of the deployment package do this.
+They never run `db migrate`. It affects mountos.hub against the admin database and
+mountos.data against the region database, and it appears only on the **second** start.
 
 ## 3. Co-located mountos.gc and mountos.data collide on one port
 

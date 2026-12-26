@@ -11,6 +11,18 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the operational guidance
 changed.
 
+## 2.0.1
+
+The guidance agrees with the current deployment package:
+
+- The region secrets are seeded before the metadata cluster id is applied.
+- Production mode needs the installer checksum. An upgrade needs exact version numbers.
+- The AWS database password is not kept by Terraform.
+- The upgrade from a release before 1.33, the later upgrades for each cloud, the block storage
+  replacement, and the way back after a failed step follow the deployment package README.
+- Corrections: the safe re-run conditions of the bootstrap scripts, the schema install pitfall,
+  the Azure hub certificate, and Azure node access.
+
 ## 2.0.0
 
 - The server programs and the optional Linux helper have new public names: `mountos.hub`,

@@ -8,7 +8,7 @@ to the operator before an unattended apply.
 
 | Cloud | Level | What that means |
 | --- | --- | --- |
-| AWS | Applied to a real account | Region nodes, block storage, and a mount from outside the network. Verify the hub layout that you use. |
+| AWS | An earlier version ran in a real account | It covered region nodes, block storage, and a mount from outside the network. The current version is checked locally only. Verify it, and the hub layout that you use. |
 | GCP | Templates provided | Verify them in your own project before production use. |
 | Azure | Templates provided | Verify them in your own subscription before production use. |
 
@@ -45,20 +45,21 @@ provider differs enough that a correct AWS pattern can still fail.
    port must actually match. On GCP that means source and target tags or service accounts,
    not a source range. On Azure it means a network security group rule whose priority does
    not collide with an existing rule in the same group. Verify the chosen priority is free.
-4. **Managed database password.** Neither GCP nor Azure has the AWS behaviour where the
-   platform owns and rotates the master password and it never becomes a Terraform value. On
-   GCP and Azure a provisioned database's master password **is** a Terraform value and is
-   present in state. Bringing your own database avoids this entirely, and is the recommended
-   production path on every cloud.
-5. **Certificates.** Azure has no zero-touch DNS-validated managed certificate equivalent.
-   The hub certificate must be supplied by the operator into the key vault.
+4. **Managed database password.** On AWS, Terraform does not keep the password of a
+   provisioned database. On GCP and Azure the master password **is** a Terraform value and is
+   present in state. A database that you bring avoids this, and is the recommended production
+   path on every cloud.
+5. **Certificates.** Azure has no zero-touch DNS-validated managed certificate equivalent. The
+   operator supplies the gateway certificate (`hub_certificate_secret_id`). The hub nodes use a
+   certificate of a private CA: `make hub-cert` makes it, and `hub_backend_ca_pem` gives the CA
+   to the gateway. See [Hub server certificate](https://github.com/mountos-io/deployment#hub-server-certificate-azure).
 6. **Secret name prefix.** If a resource prefix is in use, both the infrastructure and the
    service must agree on it. The service reads its secrets by name, so a prefix set on one
    side only produces a service that starts and then fails on missing configuration. This is
    invisible when the prefix is empty, because both sides then agree on the bare name.
 7. **Instance group repair.** An auto-repairing instance group or scale set turns a service that cannot
-   start into an endless recreate loop. This is exactly what [pitfalls.md](pitfalls.md) item
-   2 causes when the schema install runs as a hard start pre-condition.
+   start into an endless recreate loop. A schema install that fails stops the service start, so
+   read [pitfalls.md](pitfalls.md) item 2.
 8. **One package per installer invocation.** The installer behaviour in
    [pitfalls.md](pitfalls.md) item 4 is provider-independent. Check every startup script.
 9. **Port assignments for co-located services.** Item 3 is provider-independent as well.
@@ -66,6 +67,14 @@ provider differs enough that a correct AWS pattern can still fail.
    port, and that the firewall rule references the same RPC port.
 10. **Test the mount from outside.** The address-routing limitation behind item 1 exists on
     GCP and Azure as well. A client inside the deployment network is not a valid test.
+
+## Azure node access
+
+Port 22 is closed. To run a command that has no secrets, use `az vmss run-command invoke`
+(hub and data nodes) or `az vm run-command invoke` (block storage members). For SSH, set
+`bastion_subnet_cidr` to the range of your `AzureBastionSubnet` and apply. The default is
+empty. The package does not create a Bastion host, and `clouds/azure/blockserv-only` has no
+such variable. This is not tested in a cloud. See [Azure node access](https://github.com/mountos-io/deployment#azure-node-access).
 
 ## If you are the first to run a cloud for real
 
