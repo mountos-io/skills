@@ -57,7 +57,7 @@ The guidance agrees with the current deployment package:
   period, and a non-root container that cannot select `bbr` by itself.
 - The runbook states the tuning target (a buffer maximum of 32 MiB or more in `tcp_rmem`
   and `tcp_wmem`, and `bbr`) and checks those values on each host.
-- Verification now covers the network tuning rows of each blockserv node in the admin
+- Verification now covers the network tuning rows of each `mountos.block` node in the admin
   dashboard, the "Host network tuning below target" alert, and the "Network Tuning" section
   of a client session. It also states the rule for a value that a node or a client cannot
   read. A value that can be read and is below the target shows "Below target" and raises
