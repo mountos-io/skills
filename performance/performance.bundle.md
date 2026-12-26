@@ -1,4 +1,4 @@
-# mountOS performance skill (single-file bundle, version 1.1.1)
+# mountOS performance skill (single-file bundle, version 1.1.2)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -74,7 +74,7 @@ combination with its arguments; the shapes and why each exists:
 | `shared-dir` | All tasks in ONE directory. Concurrent create in a shared parent, where ownership and locking contention shows. |
 | `unique-dir` | Each task its own directory. The contention-free control for `shared-dir`. |
 | `with-data` | 4 KiB per file. Separates pure metadata from the data path by contrast with `flat-small`. |
-| `create-only`, `stat-only`, `remove-only` | One phase each. Remove is often the slowest and the least measured. |
+| `create-only` | The create phase alone. For stat and remove rates, read the per-phase lines of `flat-small`. |
 | `dirs-only` | Directories rather than files, which is a different server path. |
 
 **Ask the operator which shapes match their workload** before running everything. A
@@ -107,7 +107,7 @@ mix.
 
 ```bash
 sudo ./mosbench.sh /mnt/mountos          # prepare corpus, run the mix, report
-sudo ./mosbench.sh --list                # what each workload probes
+python3 mosbench.py list                  # what each workload probes
 ```
 
 | Workload | Exercises |
@@ -134,8 +134,9 @@ Two properties make this worth more than a throughput number:
   the mix found no data or metadata error while it measured. Any nonzero counter is
   a defect, and matters more than any latency number in the same run.
 
-**It refuses a non-FUSE target.** mountOS is always FUSE, so a non-FUSE path means
-the mount failed and the run is about to measure the underlying directory instead.
+**It refuses a non-FUSE target.** A mountOS mount on Linux is FUSE unless you use `--nfs`,
+so a non-FUSE path usually means the mount failed and the run is about to measure the
+underlying directory instead.
 That failure is silent and convincing: writes to an unmounted mount point succeed
 against local disk and look entirely healthy. For a deliberate local-disk baseline,
 set `ALLOW_NON_FUSE=1`, which says so in the output so the result cannot later be
@@ -206,10 +207,11 @@ Each of these silently invalidates a run:
    another region, is not comparable to one outside it. State where the client sat.
 4. **Cold against warm cache.** The first run after a mount pays for cache fill.
    Compare like with like, or run twice and report both.
-5. **A running `pfkit`.** On Linux, `pfkit` sends the paths that processes are about to open
+5. **A running `mountos.pfkit`.** On Linux, `mountos.pfkit` sends the paths that processes are about to open
    to the mount as prefetch hints. Lookup-heavy workloads then run several times faster, and
-   far faster from a distant client. Run `pgrep pfkit` before each run, and state whether it
-   was running. Compare runs with it on only against runs with it on.
+   far faster from a distant client. Run `pgrep mountos.pfkit` before each run, and state whether it
+   was running. Compare runs with it on only against runs with it on. To compare without
+   hints, stop `mountos.pfkit` or start it with `--lookup-hints=false`.
 
 ## Storage locality dominates
 
@@ -236,7 +238,7 @@ Do these checks in this order:
    connect time to the endpoint of the storage instead:
    `curl -so /dev/null -w '%{time_connect}\n' https://<endpoint>`. Record the average. Above a
    few tens of milliseconds, the TCP limits on both ends set the throughput.
-2. **Check the block storage nodes.** Open each blockserv node in the admin dashboard.
+2. **Check the block storage nodes.** Open each mountos.block node in the admin dashboard.
    "Network Tuned" must show "Yes". If it shows "Below target", the node also raises the
    "Host network tuning below target" alert. When the congestion control is the cause, the
    node detail also shows the "System Default" row. In that case, when a per-process override

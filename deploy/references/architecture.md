@@ -19,7 +19,7 @@ partition load inside a region.
 ```mermaid
 flowchart TB
   subgraph HUB["Hub, one per deployment"]
-    APPSERV["appserv<br/>Admin API + client discovery"]
+    HUBSRV["mountos.hub<br/>Admin API + client discovery"]
     ADMINDB[("admin database")]
     HUBVAULT[["hub secret store"]]
   end
@@ -28,17 +28,17 @@ flowchart TB
     REGIONDB[("region database")]
     REGIONVAULT[["region secret store"]]
     subgraph UNO["Metadata cluster uno"]
-      DS["dataserv x3<br/>metadata + client sessions"]
-      GC["gcserv<br/>background reclaim"]
-      BS["blockserv<br/>optional block byte plane"]
+      DS["mountos.data x3<br/>metadata + client sessions"]
+      GC["mountos.gc<br/>background reclaim"]
+      BS["mountos.block<br/>optional block byte plane"]
     end
   end
 
   OBJ[("object store<br/>S3-compatible or Azure")]
   CLIENT["mountos client"]
 
-  APPSERV --- ADMINDB
-  APPSERV --- HUBVAULT
+  HUBSRV --- ADMINDB
+  HUBSRV --- HUBVAULT
   DS --- REGIONDB
   GC --- REGIONDB
   DS --- REGIONVAULT
@@ -48,14 +48,14 @@ flowchart TB
   GC -->|"reclaim"| OBJ
   BS --> OBJ
 
-  CLIENT -->|"1. discover"| APPSERV
+  CLIENT -->|"1. discover"| HUBSRV
   CLIENT -->|"2. metadata"| DS
   CLIENT -->|"3. object bytes, direct"| OBJ
   CLIENT -->|"3b. bytes, block-backed volumes"| BS
 
-  DS -->|"register over internal RPC"| APPSERV
-  GC -->|"register over internal RPC"| APPSERV
-  BS -->|"register over internal RPC"| APPSERV
+  DS -->|"register over internal RPC"| HUBSRV
+  GC -->|"register over internal RPC"| HUBSRV
+  BS -->|"register over internal RPC"| HUBSRV
 ```
 
 Read the diagram this way:
@@ -63,10 +63,10 @@ Read the diagram this way:
 - The client contacts the hub **once**, to discover. After that it talks to the owning
   metadata cluster directly. The hub is not in the data path.
 - The client reads and writes object bytes **itself**, straight to the backing store. Only
-  metadata goes through dataserv. This drives firewall and sizing decisions: the object
-  store must be reachable from every client host, not only from the fleet, and dataserv is
+  metadata goes through mountos.data. This drives firewall and sizing decisions: the object
+  store must be reachable from every client host, not only from the fleet, and mountos.data is
   not sized for user byte throughput. Block-backed volumes are the exception; their bytes go
-  through blockserv.
+  through mountos.block.
 - A region owns exactly one database and one secret store. A metadata cluster owns neither.
   A metadata cluster is a load partition, not a tenant boundary.
 - A volume lives in one region on exactly one storage. Its data does not cross a region
@@ -78,14 +78,14 @@ Read the diagram this way:
 flowchart LR
   subgraph CONTROL["Control plane"]
     ADMIN["operator app or admin dashboard"]
-    API["appserv Admin API<br/>ML-DSA-44-signed JWT"]
+    API["mountos.hub Admin API<br/>ML-DSA-44-signed JWT"]
     ADMIN -->|"HTTPS"| API
   end
 
   subgraph DATA["Data plane"]
     C["mountos client"]
-    D["dataserv"]
-    B["blockserv"]
+    D["mountos.data"]
+    B["mountos.block"]
     O[("object store")]
     C -->|"metadata<br/>encrypted transport, volume access key"| D
     C -->|"object bytes, direct"| O
@@ -114,9 +114,9 @@ sequenceDiagram
   autonumber
   participant OP as Operator
   participant TF as deployment package
-  participant HUB as appserv
+  participant HUB as mountos.hub
   participant SDK as Admin SDK
-  participant DS as dataserv fleet
+  participant DS as mountos.data fleet
 
   OP->>TF: make apply
   TF->>HUB: create substrate, boot hub
@@ -132,7 +132,7 @@ sequenceDiagram
   SDK-->>OP: metadata cluster uno exportId, the UUID the fleet needs
 
   OP->>TF: set metadata cluster id, make apply
-  TF->>DS: boot dataserv and gcserv
+  TF->>DS: boot mountos.data and mountos.gc
   OP->>TF: make region-bootstrap
   TF->>DS: seed region secrets, fan out service verifiers
   DS->>HUB: register over internal RPC
@@ -153,8 +153,8 @@ sequenceDiagram
   autonumber
   participant U as User process
   participant C as mountos client
-  participant H as appserv hub
-  participant D as dataserv
+  participant H as mountos.hub
+  participant D as mountos.data
   participant S as object store
 
   C->>H: discover, volume access key id
@@ -177,19 +177,19 @@ Three properties that drive deployment decisions:
   not route an instance's public address back inside the network. Test from outside.
 - The hub is out of the path after discovery, so hub sizing follows admin and discovery
   traffic, not user I/O.
-- The object bytes never traverse dataserv. The client talks to the object store itself, so
-  every client host needs reachability to that store, and dataserv is sized for metadata
+- The object bytes never traverse mountos.data. The client talks to the object store itself, so
+  every client host needs reachability to that store, and mountos.data is sized for metadata
   rate rather than throughput.
 
 ## Replication inside a metadata cluster
 
-dataserv nodes in one metadata cluster replicate for fault tolerance. This is where most
+mountos.data nodes in one metadata cluster replicate for fault tolerance. This is where most
 first-deployment failures live.
 
 ```mermaid
 flowchart LR
-  N1["dataserv A"] <-->|"replication, private address, APP_PORT+1"| N2["dataserv B"]
-  N2 <-->|"replication"| N3["dataserv C"]
+  N1["mountos.data A"] <-->|"replication, private address, APP_PORT+1"| N2["mountos.data B"]
+  N2 <-->|"replication"| N3["mountos.data C"]
   N1 <-->|"replication"| N3
   N2 -.->|"JOIN handshake, peer RPC, APP_PORT+2"| N1
   N3 -.->|"JOIN handshake, peer RPC"| N1

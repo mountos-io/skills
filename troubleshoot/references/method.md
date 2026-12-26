@@ -14,12 +14,12 @@ first question is never "is it healthy".
 
 | What you see | What is actually true | The check that distinguishes it |
 | --- | --- | --- |
-| Every node healthy, cluster ready | One node bootstrapped alone; the others never joined | Exactly one leader **and** every other node joined to it, not just N healthy nodes |
+| Every node healthy, cluster ready | One node bootstrapped alone; the others never joined | Every node joined to one cluster, not just N healthy nodes |
 | Node healthy, a co-located service missing from the node list | That service crash-loops on a port collision | Its restart counter over time; flat is fine, climbing is not |
 | Private-address feature enabled, peers still time out | One address was mirrored into both roles | Two **distinct** addresses discovered per node, and the peer path using the private one |
 | A per-service override configured | It was silently discarded | Read the value the **process** holds, not the file it came from |
 | Service registered and serving | It advertises an address nobody external can reach | Connect from genuinely outside the deployment network |
-| Mount succeeds | Data path untested; only discovery and auth were proven | Write, read back, compare content, and confirm it reached the backing store |
+| Mount succeeds | Data path untested; only discovery and auth were proven | Write, read back, compare content, run `mountos sync`, and confirm it reached the backing store |
 
 The last one is the most common false positive in a first deployment. A successful mount
 command proves the client found the cluster and authenticated. It proves nothing about
@@ -49,10 +49,10 @@ ready yet is supposed to retry.
 
 ## Quorum
 
-**Invariant:** one leader elected, and every other node joined to that leader.
+**Invariant:** every node joined the same cluster.
 
 "All nodes healthy" does not imply this. A node that bootstrapped alone is healthy, serves
-requests, and has no real consensus.
+requests, and has no fault tolerance.
 
 Two failures produce nearly identical logs:
 

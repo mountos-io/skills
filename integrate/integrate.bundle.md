@@ -1,4 +1,4 @@
-# mountOS integrate skill (single-file bundle, version 1.0.1)
+# mountOS integrate skill (single-file bundle, version 2.0.0)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -64,21 +64,20 @@ Each of these is expensive to change later. Two of them are data migrations.
 1. **Volume granularity.** One volume per tenant with shared access is the common shape. One
    volume per user isolates cleanly and makes quotas simple, but multiplies object count and
    administrative surface. Changing this after onboarding is a data migration.
-2. **Credential lifetime.** A long-lived key pair for machine access from your backend, or a
-   short-lived key for anything less trusted. Most products need both. Getting this wrong
-   means either a credential you cannot revoke or a re-issue path you did not build.
+2. **Credential lifetime.** A volume key pair is long-lived until you revoke it. Decide who
+   can hold one, and build the revoke path and the re-issue path before you onboard users.
 3. **Who holds the admin key.** It is the root credential for the whole deployment. It stays
    on your server. If any design puts it in a browser, a mobile app, a CI log, or a client
    machine, that design is wrong and needs replacing rather than guarding.
-4. **What happens when a plan changes.** Quotas are per volume. If you sell storage tiers,
-   decide now how a tier change moves the quota.
+4. **What happens when a plan changes.** Quotas exist per volume and per account. If you sell
+   storage tiers, decide which one holds the tier, and how a tier change moves the quota.
 
 ## Route the task
 
 | You are doing | Read |
 | --- | --- |
 | Mapping your tenants and users onto mountOS records | [references/user-mapping.md](#reference-user-mapping) |
-| Issuing credentials to a backend, a browser, or an agent | [references/user-mapping.md](#reference-user-mapping), the two shapes |
+| Issuing credentials to a backend, a job, or an agent | [references/user-mapping.md](#reference-user-mapping), the two shapes |
 | Onboarding an existing customer base | [references/user-mapping.md](#reference-user-mapping), the reconciliation loop |
 | Picking a data surface for a workload | The table below, then https://mountos.io/skills/integrate.md |
 | Tuning an S3 client | https://mountos.io/skills/s3.md |
@@ -113,7 +112,7 @@ shapes for different consumers of the same data.
   that as the signal to invalidate anything caching the old pair.
 - **Deactivate rather than delete** when a user leaves, so audit history stays attributable.
 - **Never put credentials in a URL or a query string**, on any surface.
-- **Prefer a short expiry to a revocation you have to remember to run.**
+- **Revoke keys as part of offboarding.** Do not rely on an expiry to end access.
 
 ## Verify, do not assume
 
@@ -131,7 +130,7 @@ as a support ticket. Before you call it done:
 ## What is in this repository
 
 - [references/user-mapping.md](#reference-user-mapping): the mapping model with diagrams,
-  the two credential-issuing shapes, the reconciliation loop for an existing user base, SDK
+  the two access shapes, the reconciliation loop for an existing user base, SDK
   selection, and the completion checklist.
 
 
@@ -189,7 +188,8 @@ two records treat it differently, and the difference matters:
 - On an **account**, `providerInfo` is written and read back. You can use it to answer "which
   of my tenants does this mountOS account belong to".
 - On a **user**, `providerInfo` is accepted on create and update but is **not returned** by
-  the user read or list endpoints, and user search matches only username and email. Do not
+  the user read or list endpoints, and user search matches the username, the name, and the email, as a partial match. Compare the
+  exact field in the result. Do not
   design a reconciliation loop that expects to read it back from a user. Keep your own
   mountOS-id mapping instead, and treat user `providerInfo` as write-only annotation.
 
@@ -199,7 +199,7 @@ are both returned and searchable.
 
 ### Two integration shapes
 
-Pick one deliberately. They are not alternatives to each other; most products use both.
+Pick one deliberately. Many products use both.
 
 #### Shape 1: backend-mediated, for machine access
 
@@ -211,7 +211,7 @@ sequenceDiagram
   autonumber
   participant U as Your user
   participant APP as Your backend
-  participant HUB as appserv Admin API
+  participant HUB as mountos.hub Admin API
   participant CLI as mountos client or S3 SDK
 
   U->>APP: sign in, your existing flow
@@ -230,21 +230,22 @@ Rules for this shape:
   CI log, or a client machine.
 - The volume secret is returned once. Store it in your own secret store if your product
   needs to re-deliver it, or generate a fresh pair instead of trying to recover the old one.
-- A volume holds a limited number of active key pairs per user, so generating a new pair
+- A volume holds at most two active key pairs per user, so generating a new pair
   can evict the oldest. The generate response reports which keys were evicted. Treat that
   as the signal to update or invalidate anything caching the old pair.
 - To cut a user off from one volume, revoke by user. To offboard a user entirely,
   deactivate the user record as well.
 
-#### Shape 2: short-lived credentials, for end-user and agent access
+#### Shape 2: access from something you trust less than your backend
 
-When the credential goes anywhere less trusted than your backend, issue a time-limited key
-instead of a long-lived pair. The Admin API can mint a short-term key for a volume, bound
-optionally to a user, with an explicit expiry.
+Do not give a volume key pair to a browser or a mobile app. Keep the mount or the gateway on a
+host that you control, and let your backend serve the end user. For a job or an agent on its
+own host, generate a key pair for a separate mountOS user, and revoke that user's keys when the
+job ends.
 
-Use this for browser sessions, one-off jobs, mobile clients, agent tooling, and anything you
-cannot revoke reliably. Short expiry is a better control than a revocation you have to
-remember to run.
+The Admin API can also mint a short-term volume key, with a maximum life of 5 minutes. The
+`mountos` client and its gateways do not accept this key. Its expiry limits only the login: a
+session that is open continues.
 
 For a human who needs the admin dashboard, do not hand out the admin key at all. The
 operator mints a very short-lived token and a login URL. That flow is described in the
@@ -282,8 +283,8 @@ Practical points:
 - **Make every step idempotent.** Look up by your own identifier before you create. A
   re-run of the loop after a failure must not create duplicates.
 - **Deactivate rather than delete** when a user leaves, so audit history stays attributable.
-- **Quotas are per volume.** If your product sells storage tiers, map the tier to the volume
-  quota and update it when the plan changes.
+- **Quotas exist per volume and per account.** If your product sells storage tiers, map the
+  tier to one of them and update it when the plan changes.
 
 ### Choosing an SDK
 

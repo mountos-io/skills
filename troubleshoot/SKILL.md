@@ -1,7 +1,7 @@
 ---
 name: troubleshoot
 description: Diagnose a mountOS deployment that is failing or behaving wrongly. Use when a mount will not work, a service will not register or keeps restarting, a cluster will not reach quorum, a gateway rejects requests, a node reports healthy but serves nothing, performance dropped, or an operator says "it worked yesterday". Covers what evidence to gather in what order, which checks are too weak to prove anything, and the mountOS failure modes that report healthy while the system is broken.
-version: 1.0.1
+version: 1.0.2
 license: Apache-2.0
 ---
 
@@ -45,11 +45,14 @@ In this order. Each step is cheap and rules out a layer.
 
 1. **What changed, and when.** A deployment that "worked yesterday" changed: a version, a
    firewall rule, an instance replacement, a credential rotation, an ISP address. Get the
-   timestamp of the first failure and what happened just before it.
+   timestamp of the first failure and what happened just before it. After an upgrade to 1.33, a
+   client or service from an older release is refused. The log says `client protocol version ...
+   is below ...; upgrade the client` or `srpc: peer protocol version ... is below ...; upgrade
+   the peer`.
 2. **Which layer.** Client, network, or fleet. The next section splits this in one step.
 3. **On the client**, `mountos check`. It verifies the mount backends on that machine and
    prints the exact fix for every failing check, per platform. Client logs are under
-   `~/.mountOS/logs/` on macOS and Linux.
+   `~/.mountOS/logs/`. On Linux, a mount that runs as root writes to `/var/log/mountos/`.
 4. **On a node**, the service's own log and its restart counter. A climbing restart counter
    on a node that lists as healthy is the signature of a crash-looping co-located service.
 5. **Live state**, without changing anything: `<service> dashboard` on a node,

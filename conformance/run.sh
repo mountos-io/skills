@@ -26,8 +26,8 @@ say() { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOGDIR/run.log"; }
 [ "$(id -u)" -eq 0 ] || { echo "run as root"; exit 1; }
 mount | grep -q "on $MNT type fuse" || { echo "FATAL: $MNT is not a FUSE mount"; exit 1; }
 
-# The mode-0000 assertion. Without --acl on the mount, a zero mode is stored as
-# 0644 and pjdfstest open/26.t fails in a way that reads like a create-path bug.
+# The mode 0000 assertion. A mount with --null-permissions=false, or a client older than
+# 1.33 without --acl, shows 0644 and pjdfstest open/26.t fails.
 # One second here beats an 84-second suite run and a wrong bug report.
 check_acl() {
   local probe="$MNT/.mos-modecheck.$$" got
@@ -37,7 +37,7 @@ check_acl() {
   rm -f "$probe"
   if [ "$got" != "0" ]; then
     say "WARNING: mode-0000 create stored as ${got:-unknown}, expected 0."
-    say "         Remount with --acl (or --null-permissions), or pjdfstest open/26.t WILL fail."
+    say "         Remount without --null-permissions=false (or add --acl), or pjdfstest open/26.t WILL fail."
     return 1
   fi
   say "mode-0000 preservation: ok"

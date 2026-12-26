@@ -1,7 +1,7 @@
 {
   "name": "integrate",
   "displayName": "mountOS integrate",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Add mountOS storage under a product that already has customers, users, and an identity provider.",
   "author": {
     "name": "mountOS",

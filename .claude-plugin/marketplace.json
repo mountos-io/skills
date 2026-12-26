@@ -17,7 +17,7 @@
     {
       "name": "integrate",
       "source": "./integrate",
-      "description": "Add mountOS storage under a product that already has customers, users, and an identity provider. Mapping an existing user base, credential-issuing shapes, the reconciliation loop, and picking a data surface per workload."
+      "description": "Add mountOS storage under a product that already has customers, users, and an identity provider. Mapping an existing user base, access shapes, the reconciliation loop, and picking a data surface per workload."
     },
     {
       "name": "troubleshoot",

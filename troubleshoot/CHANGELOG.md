@@ -11,6 +11,13 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the diagnostic guidance
 changed.
 
+## 1.0.2
+
+- After an upgrade to 1.33, an older client or service is refused. The first diagnostic step
+  names the log lines.
+- A root mount on Linux writes its logs to `/var/log/mountos/`.
+- The cluster join checks and the backing store check are corrected.
+
 ## 1.0.1
 
 - Removed internal replication-mechanism language (named consensus algorithm,

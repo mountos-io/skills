@@ -11,6 +11,21 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the operational guidance
 changed.
 
+## 2.0.0
+
+- The server programs and the optional Linux helper have new public names: `mountos.hub`,
+  `mountos.data`, `mountos.gc`, `mountos.block`, and `mountos.pfkit`. Commands, installer
+  package names, and diagrams use these names. They apply from mountOS release 1.33.
+- The runbook has the upgrade steps: the schema migration as one operator step before the roll,
+  and the maintenance window for the upgrade from a release before 1.33.
+- The runbook gives a version variable for each package in place of one version for all.
+- The mount assertions run `mountos sync` before they check the backing store.
+- The cloud coverage text says what was applied on a real account and what the operator must
+  verify.
+- Corrections: the skill version text, the version window, the dashboard native login
+  variables, the `mountos.pfkit` kernel requirement, the cluster join wording, and the UDP
+  tuning alert.
+
 ## 1.3.2
 
 - The architecture reference says that the admin private key that signs the Admin API JWT is an ML-DSA-44 key.

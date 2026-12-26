@@ -37,16 +37,16 @@ runs as a hard start pre-condition, the service is blocked forever after the fir
 successful install.
 
 Make it best-effort. Under systemd, prefix the `ExecStartPre=` line with `-`. This affects
-appserv against the admin database and dataserv against the region database, and it only
+mountos.hub against the admin database and mountos.data against the region database, and it only
 appears on the **second** start, so a first deploy looks fine.
 
-## 3. Co-located gcserv and dataserv collide on one port
+## 3. Co-located mountos.gc and mountos.data collide on one port
 
 They share one environment file and neither sets the HTTP port, so both bind the same
 health and metrics port. Whichever loses crash-loops, invisibly, while the node still
 reports healthy.
 
-Give gcserv its own HTTP port **and** pin its RPC port explicitly. The RPC port derives from
+Give mountos.gc its own HTTP port **and** pin its RPC port explicitly. The RPC port derives from
 the HTTP port, so moving the HTTP port alone silently moves the RPC port out from under your
 firewall rules. Keep the two values well apart so later services have room.
 
@@ -118,7 +118,7 @@ replacing the node.
 
 ## 9. Connection pools are sized per service, and the floor dominates on small nodes
 
-Each service holds its own pool. A three-node region with co-located gcserv is six pools,
+Each service holds its own pool. A three-node region with co-located mountos.gc is six pools,
 plus the hub's. The default is derived per CPU but floored, so a small two-CPU node takes the
 same pool as a much larger one.
 
@@ -156,7 +156,7 @@ log. Use an interactive session, and have the operator place credentials themsel
 ## 13. A minimal image can have no `tcp_bbr` module
 
 Some minimal and custom images do not include the `tcp_bbr` kernel module. The host then
-keeps `cubic`, and blockserv still starts and serves. Nothing fails, but a client far from
+keeps `cubic`, and mountos.block still starts and serves. Nothing fails, but a client far from
 the region gets much less throughput.
 
 Symptom: `sysctl net.ipv4.tcp_available_congestion_control` does not list `bbr`, and the
@@ -175,7 +175,7 @@ Symptom: short bursts after a pause are slow, but a long, continuous copy is fas
 
 ## 15. A non-root container cannot select `bbr` by itself
 
-The blockserv container runs as a non-root user. A non-root process can select `bbr` only
+The mountos.block container runs as a non-root user. A non-root process can select `bbr` only
 when `bbr` is in the host's `net.ipv4.tcp_allowed_congestion_control` list. You cannot set
 that list from inside the container. The host must set it, together with the rest of the
 tuning file.

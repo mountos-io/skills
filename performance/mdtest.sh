@@ -13,7 +13,7 @@
 set -uo pipefail
 
 MNT="${MNT:-/mnt/mountos}"
-LOGDIR="${LOGDIR:-/var/log/mountos-conformance}"
+LOGDIR="${LOGDIR:-/var/log/mountos-performance}"
 TASKS="${TASKS:-1}"
 ITER="${ITER:-1}"
 export HOME="${HOME:-/root}"
@@ -26,10 +26,8 @@ COMBOS=(
 "wide-tree|-z 2 -b 32 -I 10|Depth 2, branching 32. Many sibling directories rather than depth."
 "shared-dir|-n 2000 -F -C -T -r -w 0 -e 0|All tasks in ONE directory. Concurrent create in a shared parent, which is where ownership and locking contention shows. Run with TASKS>1 or it proves nothing."
 "unique-dir|-n 2000 -F -u -C -T -r -w 0 -e 0|Each task its own directory. The contention-free control for shared-dir; compare the two."
-"with-data|-n 2000 -F -C -T -r -w 4096 -e 4096|4 KiB written and read per file. Separates pure metadata from the data path by contrast with flat-small."
+"with-data|-n 2000 -F -C -T -r -w 4096 -e 4096|4 KiB written per file. Separates pure metadata from the data path by contrast with flat-small."
 "create-only|-n 5000 -F -C -w 0 -e 0|Create phase alone, no stat or remove. Isolates the create path."
-"stat-only|-n 5000 -F -T -w 0 -e 0|Stat phase alone, against files created in the same run."
-"remove-only|-n 5000 -F -r -w 0 -e 0|Remove phase alone. Deletion is often the slowest metadata op and the least measured."
 "dirs-only|-n 2000 -D -C -T -r|Directories instead of files. Directory create/stat/remove is a different server path from files."
 )
 DEFAULT_SET=(flat-small flat-wide deep-tree shared-dir unique-dir)

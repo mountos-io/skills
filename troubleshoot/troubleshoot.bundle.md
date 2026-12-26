@@ -1,4 +1,4 @@
-# mountOS troubleshoot skill (single-file bundle, version 1.0.1)
+# mountOS troubleshoot skill (single-file bundle, version 1.0.2)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -49,11 +49,14 @@ In this order. Each step is cheap and rules out a layer.
 
 1. **What changed, and when.** A deployment that "worked yesterday" changed: a version, a
    firewall rule, an instance replacement, a credential rotation, an ISP address. Get the
-   timestamp of the first failure and what happened just before it.
+   timestamp of the first failure and what happened just before it. After an upgrade to 1.33, a
+   client or service from an older release is refused. The log says `client protocol version ...
+   is below ...; upgrade the client` or `srpc: peer protocol version ... is below ...; upgrade
+   the peer`.
 2. **Which layer.** Client, network, or fleet. The next section splits this in one step.
 3. **On the client**, `mountos check`. It verifies the mount backends on that machine and
    prints the exact fix for every failing check, per platform. Client logs are under
-   `~/.mountOS/logs/` on macOS and Linux.
+   `~/.mountOS/logs/`. On Linux, a mount that runs as root writes to `/var/log/mountos/`.
 4. **On a node**, the service's own log and its restart counter. A climbing restart counter
    on a node that lists as healthy is the signature of a crash-looping co-located service.
 5. **Live state**, without changing anything: `<service> dashboard` on a node,
@@ -159,12 +162,12 @@ first question is never "is it healthy".
 
 | What you see | What is actually true | The check that distinguishes it |
 | --- | --- | --- |
-| Every node healthy, cluster ready | One node bootstrapped alone; the others never joined | Exactly one leader **and** every other node joined to it, not just N healthy nodes |
+| Every node healthy, cluster ready | One node bootstrapped alone; the others never joined | Every node joined to one cluster, not just N healthy nodes |
 | Node healthy, a co-located service missing from the node list | That service crash-loops on a port collision | Its restart counter over time; flat is fine, climbing is not |
 | Private-address feature enabled, peers still time out | One address was mirrored into both roles | Two **distinct** addresses discovered per node, and the peer path using the private one |
 | A per-service override configured | It was silently discarded | Read the value the **process** holds, not the file it came from |
 | Service registered and serving | It advertises an address nobody external can reach | Connect from genuinely outside the deployment network |
-| Mount succeeds | Data path untested; only discovery and auth were proven | Write, read back, compare content, and confirm it reached the backing store |
+| Mount succeeds | Data path untested; only discovery and auth were proven | Write, read back, compare content, run `mountos sync`, and confirm it reached the backing store |
 
 The last one is the most common false positive in a first deployment. A successful mount
 command proves the client found the cluster and authenticated. It proves nothing about
@@ -194,10 +197,10 @@ ready yet is supposed to retry.
 
 ### Quorum
 
-**Invariant:** one leader elected, and every other node joined to that leader.
+**Invariant:** every node joined the same cluster.
 
 "All nodes healthy" does not imply this. A node that bootstrapped alone is healthy, serves
-requests, and has no real consensus.
+requests, and has no fault tolerance.
 
 Two failures produce nearly identical logs:
 

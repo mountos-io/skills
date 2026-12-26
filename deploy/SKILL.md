@@ -1,7 +1,7 @@
 ---
 name: deploy
-description: Deploy, verify, and operate a self-hosted mountOS storage system, and mount its volumes. Use for any task that mentions mountOS, appserv/dataserv/gcserv/blockserv, a mountOS hub, region, metadata cluster, storage, volume, or access key; for standing up mountOS on AWS, GCP, or Azure with the mountos-io/deployment Terraform package; for explaining or diagramming the mountOS architecture and how its components interact; for mounting a mountOS volume on Linux, macOS, or Windows, including /etc/fstab and the mount helper; and for diagnosing a deployment that looks healthy but does not work.
-version: 1.3.2
+description: Deploy, verify, and operate a self-hosted mountOS storage system, and mount its volumes. Use for any task that mentions mountOS, mountos.hub/mountos.data/mountos.gc/mountos.block, a mountOS hub, region, metadata cluster, storage, volume, or access key; for standing up mountOS on AWS, GCP, or Azure with the mountos-io/deployment Terraform package; for explaining or diagramming the mountOS architecture and how its components interact; for mounting a mountOS volume on Linux, macOS, or Windows, including /etc/fstab and the mount helper; and for diagnosing a deployment that looks healthy but does not work.
+version: 2.0.0
 license: Apache-2.0
 ---
 
@@ -9,7 +9,7 @@ license: Apache-2.0
 
 mountOS is self-hosted, POSIX-compatible distributed storage. It gives native filesystem
 mounts on macOS, Linux, and Windows over the same data, plus S3 and WebHDFS gateways, with
-forks, time travel, and one-minute versioning. The operator runs it on infrastructure they
+forks, time travel, and file versioning (one minute by default). The operator runs it on infrastructure they
 control.
 
 This skill is the deployment and operations entry point. It carries what a real bring-up
@@ -44,7 +44,8 @@ summary and that version-specific details are unverified.
 
 ## Keep this skill current
 
-This skill is version `1.1.0`. Two different things go stale, and they are refreshed
+The version of this skill is in the `version` field at the top of this file (in the
+single-file bundle, in the title line). Two different things go stale, and they are refreshed
 differently.
 
 - **mountOS facts** (flags, variable names, endpoints, defaults) refresh on every use,
@@ -59,7 +60,7 @@ not match what the operator sees:
 curl -fsSL https://raw.githubusercontent.com/mountos-io/skills/main/deploy/VERSION
 ```
 
-If that value is higher than `1.1.0`, tell the operator, point them at
+If that value is higher than the version of this file, tell the operator, point them at
 https://github.com/mountos-io/skills/blob/main/deploy/CHANGELOG.md, and offer the upgrade:
 
 ```bash
@@ -73,7 +74,7 @@ known-stale version when the changed guidance is relevant to the task in hand.
 
 Enough to route correctly. The live documentation is authoritative for the detail.
 
-- The **hub** is `appserv`. There is exactly one per deployment and it is multi-tenant. It
+- The **hub** is `mountos.hub`. There is exactly one per deployment and it is multi-tenant. It
   owns the admin database and the hub secret store, serves the Admin API at
   `<hub>/api/v1/*`, and answers client discovery. Its domain is the discovery URL every
   client is given.
@@ -81,11 +82,13 @@ Enough to route correctly. The live documentation is authoritative for the detai
 - A **region** belongs to one account and owns one database and one secret store. It holds
   storages, each pointing at an S3-compatible or Azure object store.
 - A **metadata cluster** partitions volume load inside a region. It shares the region's
-  database and secret store. `dataserv`, `gcserv`, `blockserv`, and the gateways are
+  database and secret store. `mountos.data`, `mountos.gc`, `mountos.block`, and the gateways are
   metadata-cluster-scoped. Creating a region auto-creates its default metadata cluster,
   named `uno`.
 - A **volume** lives in one region on exactly one storage. Its data does not cross a region
   boundary at serving time.
+- The server program names (`mountos.hub`, `mountos.data`, `mountos.gc`, `mountos.block`) and
+  `mountos.pfkit` apply from mountOS release 1.33.
 - The client binary is `mountos`. It discovers at the hub, then talks to the owning metadata
   cluster directly.
 
@@ -120,13 +123,13 @@ starts. Do not treat "the command exited 0" as the assertion.
    can read back the metadata cluster id, a UUID. You need this value for the next stage.
 4. **Region services.** Put the metadata cluster id into the deployment configuration and
    apply again, then seed the region secrets. Assertion: metadata cluster `uno` reports
-   ready, and the node list shows every dataserv and gcserv node healthy.
+   ready, and the node list shows every mountos.data and mountos.gc node healthy.
 5. **Storage and volume.** Register the object store as a storage, create a volume on it,
    then generate a volume access key pair. Assertion: the volume reads back and the key
    pair is returned once.
 6. **Mount.** Install the client on a machine that is genuinely outside the deployment
-   network and mount the volume. Assertion: write a file, read it back, and confirm the
-   object landed in the backing store.
+   network and mount the volume. Assertion: write a file, read it back, run
+   `mountos sync <mount-path>`, and confirm the object landed in the backing store.
 
 Full commands and per-stage assertions are in [references/runbook.md](references/runbook.md)
 and [references/verification.md](references/verification.md).
@@ -172,12 +175,12 @@ specific invariant rather than the general health check. See
   stage, and the exact check that proves it.
 - [references/pitfalls.md](references/pitfalls.md): failure modes that present as success.
   Read before a first deployment.
-- [references/clouds.md](references/clouds.md): what was proven on which cloud, and the
+- [references/clouds.md](references/clouds.md): what was run on which cloud, and the
   checklist to work through when you extrapolate to a cloud that has not been run for real.
 
 ## Provenance
 
-The operational content here comes from real bring-ups, not from review. The AWS path has
-been deployed end to end and mounted from a genuinely external client. GCP and Azure are
-validated at the configuration level only. [references/clouds.md](references/clouds.md)
+The operational content here comes from real bring-ups, not from review. The AWS templates
+have been applied to a real account and mounted from outside the network. The GCP and Azure
+templates are provided and must be verified by the operator. [references/clouds.md](references/clouds.md)
 states exactly what that means and what to check.

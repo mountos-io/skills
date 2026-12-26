@@ -2,6 +2,16 @@
 
 Versioning is semantic, applied to the skill itself, not to mountOS.
 
+## 1.1.2
+
+- The pitfall and the symptom section use the program names `mountos.pfkit` and
+  `mountos.block`, which apply from mountOS release 1.33.
+- The command that lists the mosbench workloads is `python3 mosbench.py list`.
+- Removed the `stat-only` and `remove-only` mdtest combinations, which had no files to work on.
+- `mdtest.sh` and `smallfiles.sh` write their logs to `/var/log/mountos-performance`.
+- Corrections: the `--nfs` mode, the mosbench usage text, the `with-data` description, and how
+  to run without prefetch hints.
+
 ## 1.1.1
 
 - New pitfall: a running `pfkit` changes the result of lookup-heavy workloads, so state

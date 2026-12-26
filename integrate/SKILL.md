@@ -1,7 +1,7 @@
 ---
 name: integrate
-description: Add mountOS storage under a product that already has customers, users, and an identity provider. Use for mapping an existing user base onto mountOS accounts, users, volumes, and access keys with the Admin SDK; for deciding between long-lived and short-lived credentials; for choosing between the filesystem mount, the S3 gateway, the WebHDFS gateway, the Kubernetes CSI driver, and the change-event feed for a given workload; and for onboarding an existing customer base without rebuilding identity or exposing the operator root key.
-version: 1.0.1
+description: Add mountOS storage under a product that already has customers, users, and an identity provider. Use for mapping an existing user base onto mountOS accounts, users, volumes, and access keys with the Admin SDK; for deciding how to issue and revoke volume credentials; for choosing between the filesystem mount, the S3 gateway, the WebHDFS gateway, the Kubernetes CSI driver, and the change-event feed for a given workload; and for onboarding an existing customer base without rebuilding identity or exposing the operator root key.
+version: 2.0.0
 license: Apache-2.0
 ---
 
@@ -60,21 +60,20 @@ Each of these is expensive to change later. Two of them are data migrations.
 1. **Volume granularity.** One volume per tenant with shared access is the common shape. One
    volume per user isolates cleanly and makes quotas simple, but multiplies object count and
    administrative surface. Changing this after onboarding is a data migration.
-2. **Credential lifetime.** A long-lived key pair for machine access from your backend, or a
-   short-lived key for anything less trusted. Most products need both. Getting this wrong
-   means either a credential you cannot revoke or a re-issue path you did not build.
+2. **Credential lifetime.** A volume key pair is long-lived until you revoke it. Decide who
+   can hold one, and build the revoke path and the re-issue path before you onboard users.
 3. **Who holds the admin key.** It is the root credential for the whole deployment. It stays
    on your server. If any design puts it in a browser, a mobile app, a CI log, or a client
    machine, that design is wrong and needs replacing rather than guarding.
-4. **What happens when a plan changes.** Quotas are per volume. If you sell storage tiers,
-   decide now how a tier change moves the quota.
+4. **What happens when a plan changes.** Quotas exist per volume and per account. If you sell
+   storage tiers, decide which one holds the tier, and how a tier change moves the quota.
 
 ## Route the task
 
 | You are doing | Read |
 | --- | --- |
 | Mapping your tenants and users onto mountOS records | [references/user-mapping.md](references/user-mapping.md) |
-| Issuing credentials to a backend, a browser, or an agent | [references/user-mapping.md](references/user-mapping.md), the two shapes |
+| Issuing credentials to a backend, a job, or an agent | [references/user-mapping.md](references/user-mapping.md), the two shapes |
 | Onboarding an existing customer base | [references/user-mapping.md](references/user-mapping.md), the reconciliation loop |
 | Picking a data surface for a workload | The table below, then https://mountos.io/skills/integrate.md |
 | Tuning an S3 client | https://mountos.io/skills/s3.md |
@@ -109,7 +108,7 @@ shapes for different consumers of the same data.
   that as the signal to invalidate anything caching the old pair.
 - **Deactivate rather than delete** when a user leaves, so audit history stays attributable.
 - **Never put credentials in a URL or a query string**, on any surface.
-- **Prefer a short expiry to a revocation you have to remember to run.**
+- **Revoke keys as part of offboarding.** Do not rely on an expiry to end access.
 
 ## Verify, do not assume
 
@@ -127,5 +126,5 @@ as a support ticket. Before you call it done:
 ## What is in this repository
 
 - [references/user-mapping.md](references/user-mapping.md): the mapping model with diagrams,
-  the two credential-issuing shapes, the reconciliation loop for an existing user base, SDK
+  the two access shapes, the reconciliation loop for an existing user base, SDK
   selection, and the completion checklist.

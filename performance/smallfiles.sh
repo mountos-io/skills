@@ -14,7 +14,7 @@
 set -uo pipefail
 
 MNT="${MNT:-/mnt/mountos}"
-LOGDIR="${LOGDIR:-/var/log/mountos-conformance}"
+LOGDIR="${LOGDIR:-/var/log/mountos-performance}"
 GIT_REPO="${GIT_REPO:-https://github.com/expressjs/express.git}"
 NPM_PACKAGES="${NPM_PACKAGES:-express lodash}"
 export HOME="${HOME:-/root}"

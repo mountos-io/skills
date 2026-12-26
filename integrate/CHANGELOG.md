@@ -11,6 +11,15 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the operational guidance
 changed.
 
+## 2.0.0
+
+- The guidance no longer uses a short-term volume key for browser, mobile, or agent access. The
+  `mountos` client and its gateways do not accept that key.
+- Quotas exist per volume and per account. User search also matches the name. A volume holds at
+  most two active key pairs per user.
+- The user mapping diagram uses the program name `mountos.hub`, which applies from mountOS
+  release 1.33.
+
 ## 1.0.1
 
 - The user-mapping reference says that every SDK signs an ML-DSA-44 JWT for the Admin API.

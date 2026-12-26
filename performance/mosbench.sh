@@ -1,9 +1,9 @@
 #!/bin/bash
 # Single-command entry for the mixed small-file / metadata workload.
 #
-#   ./run.sh /mnt/mountos                     # full mix, 60s measured
-#   ./run.sh /mnt/mountos --duration 300
-#   ./run.sh /mnt/mountos --only rename       # isolation mode after a regression
+#   ./mosbench.sh /mnt/mountos                     # full mix, 60s measured
+#   ./mosbench.sh /mnt/mountos --duration 300
+#   ./mosbench.sh /mnt/mountos --only rename       # isolation mode after a regression
 #
 # Everything after the target directory is passed to mosbench.py verbatim
 # (see: python3 mosbench.py run --help). The wrapper only does preflight:
@@ -34,8 +34,9 @@ if [ -r /proc/mounts ]; then
   FSTYPE="$(awk -v t="$(cd "$TARGET" && pwd -P)" '
     { if (t == $2 || $2 == "/" || index(t, $2 "/") == 1) { if (length($2) >= length(best)) { best = $2; fs = $3 } } }
     END { print fs }' /proc/mounts)"
-  # mountOS is always FUSE, so a non-FUSE target almost always means the mount
-  # FAILED and this is about to benchmark the underlying directory instead. That
+  # A mountOS mount on Linux is FUSE unless it uses --nfs, so a non-FUSE target
+  # usually means the mount FAILED and this is about to benchmark the underlying
+  # directory instead. That
   # failure is silent: writes to an unmounted mount point succeed against local
   # disk and look entirely healthy. Refuse by default and make the deliberate
   # local-baseline case say so explicitly.

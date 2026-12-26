@@ -9,7 +9,7 @@ Each skill is one directory holding a `SKILL.md` and its references.
 | Skill | For | Covers |
 | --- | --- | --- |
 | [`deploy`](deploy/) | Operator | Stand up, verify, and operate a deployment. Architecture and component interaction, the ordered bring-up, per-stage verification, and the failure modes that report healthy while the system is broken. |
-| [`integrate`](integrate/) | Application developer | Add mountOS under a product that already has customers. Mapping an existing user base, credential-issuing shapes, the reconciliation loop, and picking a data surface per workload. |
+| [`integrate`](integrate/) | Application developer | Add mountOS under a product that already has customers. Mapping an existing user base, access shapes, the reconciliation loop, and picking a data surface per workload. |
 | [`troubleshoot`](troubleshoot/) | On call | Diagnose a deployment that is failing. What evidence to gather in what order, which checks prove nothing, and the healthy-but-broken catalogue. |
 | [`conformance`](conformance/) | Correctness testing | Run pjdfstest, LTP, and fsx against a mount, natively on Linux. Setup scripts, the mount flags that decide whether it passes, and which reported failures are configuration rather than defects. |
 | [`performance`](performance/) | Measurement | A concurrent mixed workload with latency percentiles and correctness counters, metadata rates with mdtest, and small-file workload timing. Read against a baseline. |
@@ -136,12 +136,11 @@ by its absolute GitHub URL.
 
 ## Coverage and honesty
 
-The AWS path has been deployed end to end and mounted from a genuinely external client. GCP
-and Azure are validated at the configuration level and have not been applied against a real
-project or subscription. The underlying service behaviour is shared across clouds, so the
-failure modes apply everywhere; the cloud-specific porting is what remains unproven.
-[deploy/references/clouds.md](deploy/references/clouds.md) states exactly what to check when
-you are the first to run one for real.
+The AWS templates have been applied to a real account and mounted from outside the network.
+The GCP and Azure templates are provided and must be verified by the operator. The service
+behaviour is shared across clouds, so the failure modes apply everywhere.
+[deploy/references/clouds.md](deploy/references/clouds.md) states what to check when you apply
+on GCP or Azure.
 
 ## Related
 

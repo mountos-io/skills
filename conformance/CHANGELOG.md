@@ -7,6 +7,11 @@ Versioning is semantic, applied to the skill itself, not to mountOS.
 - **Minor**: new sections, new suites, or materially expanded guidance.
 - **Patch**: corrections, clarifications, and link fixes.
 
+## 1.0.5
+
+- From release 1.33, a mount keeps mode `0000` by default, and takes the home folder from the
+  user database. The flag and `HOME` text applies to older clients.
+
 ## 1.0.4
 
 - `ltp-skip.txt`: added `ioctl_pidfd05`/`ioctl_pidfd06`. Both call `ioctl()`

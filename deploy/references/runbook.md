@@ -31,10 +31,23 @@ Get the deployment package by cloning the public repository:
 git clone https://github.com/mountos-io/deployment.git
 ```
 
-`release.yaml`'s `version` records which package version you have. Set `MOS_VERSION`
-explicitly in the answers rather than letting the fleet take whatever `latest` is that day;
-that is what keeps the package, the binaries, the admin SDK, and the helper scripts on one
-version. Do not mix versions.
+`release.yaml`'s `version` is the version of the deployment package itself. The server
+packages, the client, and the admin SDK each have their own version, and a release can publish
+some packages and not others. Set versions in `terraform.tfvars`:
+
+| Variable | Packages |
+| --- | --- |
+| `hub_version` | mountos.hub |
+| `data_version` | mountos.data and mountos.gc |
+| `block_version` | mountos.block |
+| `client_version` | the mountos client |
+| `pfkit_version` | mountos.pfkit |
+
+Each one is empty by default, which installs the latest version. `mos_version` is the fallback
+for an empty `hub_version`, `data_version`, `block_version`, or `client_version`, and not for
+`pfkit_version`. Set a version only when that package has it. Check with
+`curl -fsSL https://mountos.sh/install | bash -s -- --pkg <package> --list`. Record the versions
+that were installed. Never set a version below the one that already runs.
 
 Older instructions mention cloning a release tag or installing `--pkg deploy`. Neither works
 yet: the repository publishes no tags and `deploy` is not a published installer package.
@@ -77,7 +90,7 @@ crate) against the running hub, with the operator's admin private key.
 Create the account, then add users to it.
 
 Admin-level access needs no user record. `superadmin`, `l1admin`, and `l2admin` are
-provider-defined roles; appserv treats any role other than `user` as system-admin scope,
+provider-defined roles; mountos.hub treats any role other than `user` as system-admin scope,
 with no matching account user required. If the deployment's operator app is the mountOS
 admin dashboard (https://github.com/mountos-io/mountos-admin-client), prefer that over
 scripting an Admin API user for the operator's own first login: mint a Provider-signed
@@ -91,11 +104,13 @@ lapses. Only `role=user` needs an existing account user, resolved by `username` 
 
 An alternative for the dashboard's own first login: turn on its native login extension by
 setting `MOUNTOS_PORTAL_DATABASE_URL` (a dedicated Postgres database, separate from
-mountOS's own database) plus an email provider (`EMAIL_PROVIDER=ses` today). This adds
+mountOS's own database) plus an email provider (`EMAIL_PROVIDER=ses` today), the sender `EMAIL_FROM`, and the three
+`MOUNTOS_PORTAL_*` values for the password pepper, the TOTP key, and the app URL
+(`MOUNTOS_PORTAL_PASSWORD_PEPPER`, `MOUNTOS_PORTAL_TOTP_ENC_KEY`, `MOUNTOS_PORTAL_APP_URL`). This adds
 invite-based account creation, a real username/password login, and mandatory two-factor
 authentication (an authenticator app with backup codes, or a WebAuthn passkey) for every
-admin role. Seed the first account with `make seed-admin` in the dashboard's own
-repository; it is a persistent login, not a one-shot token, so there is nothing to
+admin role. Run `make portal-migrate`, then seed the first account with `make seed-admin`, both
+in the dashboard's own repository; it is a persistent login, not a one-shot token, so there is nothing to
 regenerate. See the dashboard's own README for the full variable list.
 
 **Assertion:** the account reads back by id.
@@ -113,30 +128,29 @@ metadata-cluster-scoped service registers into it. That happens in stage 4.
 
 ## Stage 4: region services
 
-Put the metadata cluster id into the Terraform variables, along with the dataserv count, the
+Put the metadata cluster id into the Terraform variables, along with the mountos.data count, the
 arena size, and the region database and secret-store choices. Then:
 
 ```
-make apply              # provisions the region database and the dataserv fleet
+make apply              # provisions the region database and the mountos.data fleet
 make region-bootstrap   # seeds the region store, fans out service verifiers both ways
 ```
 
 Decisions in this stage:
 
-- **dataserv count.** Three nodes give a real quorum. One node works for a throwaway test
-  but has no consensus and no failure tolerance.
+- **mountos.data count.** Three nodes give a real quorum. One node works for a throwaway test
+  but has no failure tolerance.
 - **arena size.** Size it to the metadata working set. The published rule is roughly five
   million files per GiB of arena, and that is the number to plan against. As a bring-up
   starting point before you know the working set, about half the machine's memory is a
   reasonable placeholder. Confirm the value the service actually adopted in its own startup
   log rather than assuming the configured value took effect.
-- **gcserv co-location.** By default gcserv runs on the dataserv nodes. It needs its own
-  HTTP port and its own RPC port. See [pitfalls.md](pitfalls.md), item 3.
+- **mountos.gc placement.** mountos.gc runs on the mountos.data nodes. It needs its own HTTP
+  port and its own RPC port. See [pitfalls.md](pitfalls.md), item 3.
 
-**Assertion:** metadata cluster `uno` reports ready, the node list shows every dataserv and gcserv
-node healthy at the expected version, and exactly one dataserv node is the leader with the
-other nodes joined to it. A single-node "quorum" with the others looping on a join error is
-a real failure. See [verification.md](verification.md).
+**Assertion:** metadata cluster `uno` reports ready, the node list shows every mountos.data and mountos.gc
+node healthy at the expected version, and all mountos.data nodes are joined in one cluster. A node that formed a cluster alone,
+while the others loop on a join error, is a real failure. See [verification.md](verification.md).
 
 ## Stage 5: storage and volume
 
@@ -150,14 +164,17 @@ bucket or container, and register it as a storage record.
    stores it; you do not.
 
 For block-backed volumes, provision a block storage first, which yields member ids, then
-enable blockserv in the Terraform variables with those members. Skip blockserv entirely for
+enable mountos.block in the Terraform variables with those members. Skip mountos.block entirely for
 object-backed volumes.
 
 A block storage is a fleet of copysets, and every copyset is a fixed two-server pair. Once
 it is serving, do **not** upgrade it with a plain apply: the members are individual machines
 rather than an instance group, so one apply replaces both members at the same time and the
 pair goes down together. Roll them one at a time instead, keeping the other serving. The
-deployment package ships `make block-roll` for exactly this.
+deployment package ships `make block-roll` for exactly this. On AWS, if `terraform plan` shows
+no replacement for a changed member, replace the members one at a time with
+`terraform apply -replace` (see Day 2). It does not apply to the upgrade
+from a release before 1.33 (see Day 2).
 
 **Assertion:** the volume reads back with the expected region, metadata cluster, and storage.
 
@@ -172,10 +189,10 @@ curl -fsSL https://mountos.sh/install | bash
 Install one package per invocation. The installer honors only the last `--pkg` flag when
 given several, with no error.
 
-On Linux the client install also installs `pfkit`, a separate package with its own version.
-`--version` and `--major` apply to the client only. The installer does not start `pfkit`.
-Start it as root (`sudo pfkit`) on a host that has kernel BTF to turn on prefetch hints for
-the mounts of that host. Pass `--no-pfkit` to skip it. A failed `pfkit` install is a warning
+On Linux the client install also installs `mountos.pfkit`, a separate package with its own version.
+`--version` and `--major` apply to the client only. The installer does not start `mountos.pfkit`.
+Start it as root (`sudo mountos.pfkit`) on a host with Linux 5.12 or later and kernel BTF to turn on prefetch hints for
+the mounts of that host. Pass `--no-pfkit` to skip it. A failed `mountos.pfkit` install is a warning
 and never fails the client install.
 
 Mount from a machine that is **genuinely outside** the deployment network. Discovery hands
@@ -193,15 +210,15 @@ them in a profile file and source it for the session.
 For production mounts, use the shipped mount helper and an fstab entry with an environment
 file, rather than a login-shell command. See https://mountos.io/skills/volumes.md.
 
-**Assertion:** write a file through the mount, read it back, compare the content, and
-confirm the object appears in the backing store. A successful mount command alone is not
+**Assertion:** write a file through the mount, read it back, compare the content, run
+`mountos sync <mount-path>`, and confirm the object appears in the backing store. A successful mount command alone is not
 the assertion.
 
 ## Host network tuning (block storage nodes)
 
 Clients connect to a region from anywhere, so many clients are far from it. With the
 kernel's default TCP settings, a client far from the region gets low throughput. The
-provided Terraform writes this file on every blockserv host before blockserv starts:
+provided Terraform writes this file on every mountos.block host before mountos.block starts:
 
 ```
 # /etc/sysctl.d/90-mountos-net.conf
@@ -216,12 +233,12 @@ net.ipv4.tcp_slow_start_after_idle = 0
 ```
 
 The startup script also loads the `tcp_bbr` kernel module. It lists the module in
-`/etc/modules-load.d/bbr.conf`, so the module loads again at each boot. blockserv does not
+`/etc/modules-load.d/bbr.conf`, so the module loads again at each boot. mountos.block does not
 load the module itself. If the image has no `tcp_bbr` module, the script does not write the
 congestion control line, and the kernel default (`cubic`) stays. The script then writes a
 `WARN:` line to the startup log. See [pitfalls.md](pitfalls.md), item 13.
 
-Each blockserv node compares its settings with a target. The target has two parts.
+Each mountos.block node compares its settings with a target. The target has two parts.
 
 - The third value of both `net.ipv4.tcp_rmem` and `net.ipv4.tcp_wmem` is 33554432 bytes
   (32 MiB) or more.
@@ -247,7 +264,7 @@ or replace the queue yourself. If `tc qdisc show dev <interface>` shows `qdisc m
 need `fq` to work.
 
 **Hosts that the provided Terraform did not make.** You must apply the same file yourself.
-Do these steps before you start blockserv. If blockserv already runs, restart it after the
+Do these steps before you start mountos.block. If mountos.block already runs, restart it after the
 last step.
 
 1. Write the file above to `/etc/sysctl.d/90-mountos-net.conf`.
@@ -258,7 +275,7 @@ last step.
    congestion control line from the file and run `sysctl --system` again. See
    [pitfalls.md](pitfalls.md), item 13.
 
-**Container hosts.** The blockserv container runs as a non-root user. A non-root process can
+**Container hosts.** The mountos.block container runs as a non-root user. A non-root process can
 select `bbr` only when `bbr` is in the host's allowed list. The host, not the container, must
 do these steps:
 
@@ -273,8 +290,43 @@ do these steps:
 
 ## Day 2
 
-- **Upgrade.** Bump the version in the answers and the Terraform variables, then apply. The
-  instance group or scale set rolls the fleet. No data is touched.
+- **Schema migration.** A release can change the database schema. The boot scripts run only
+  `db install`, and never migrate. Migrate as one operator step before the roll, with the server
+  packages of the new release and the environment of each service: `mountos.hub db migrate` for
+  the admin database, then `mountos.data db migrate` for each region. It is safe to repeat.
+- **Upgrade.** Read the release notes first. Migrate the schema. Then set the version variables
+  in `terraform.tfvars` and apply. The instance group or scale set replaces the nodes whose boot
+  script changed. With the versions empty and no change to the boot scripts, an apply replaces
+  nothing, so replace the nodes through your cloud. Block storage members are not in an instance
+  group, so upgrade them one at a time with `make block-roll`. Check `terraform plan` first. On
+  AWS, if it shows no replacement for a member, replace that member with `terraform
+  -chdir=clouds/aws/terraform apply -var-file=terraform.tfvars
+  -replace='aws_instance.blockserv["<member>"]'`, and wait for it to serve again before the next
+  one. Stored file data is not touched.
+- **Upgrade from a release before 1.33.** This needs a maintenance window. It is not a rolling
+  upgrade, and `make block-roll` does not apply to it. Servers of 1.33 refuse older clients and
+  older services. Do not apply the new deployment templates before the window: a changed boot
+  script replaces nodes. With its version variable empty, a node that the cloud replaces installs
+  the latest release, so do not let a node be replaced outside the window.
+  1. Unmount every mount that uses a temporary fork (`--temporary-fork`). Keep the old garbage collection service
+     (`gcserv`, unit `gcserv.service`) running until it has removed these forks, up to about 11 minutes after the last unmount, or longer
+     in a busy region. The migration refuses to run while such a fork is live.
+  2. Unmount all clients and stop all mountOS services, block storage members included
+     (the units `appserv.service`,
+     `dataserv.service`, `gcserv.service`, and `blockserv.service`). The
+     package has no target for this, and an instance group can replace a node whose service you
+     stop, so suspend that replacement first.
+  3. Install the new server packages with the installer on a hub host and on a node of each
+     region, and run the schema migration.
+  4. Resume the instance replacement. Set each version variable to the new release, or leave it
+     and `mos_version` empty. An older pin starts old services on the new schema. Replace every
+     node with the current deployment templates, block storage members included. On AWS, if the
+     plan shows no replacement for a block storage member, use `terraform
+     -chdir=clouds/aws/terraform apply -var-file=terraform.tfvars
+     -replace='aws_instance.blockserv["<member>"]'`. Then upgrade every client.
+
+  From 1.33 on, a plain version difference does not refuse a client or a server, so later
+  upgrades roll.
 - **Re-run anything.** `apply`, `bootstrap`, and `region-bootstrap` are all idempotent.
 - **Add capacity beyond the free tier.** Load a signed license through the Admin API. There
   is no redeploy.

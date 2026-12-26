@@ -1,4 +1,4 @@
-# mountOS conformance skill (single-file bundle, version 1.0.4)
+# mountOS conformance skill (single-file bundle, version 1.0.5)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -31,18 +31,15 @@ wins.
 
 ## The flags both pjdfstest AND LTP need
 
-Both suites, not just one, depend on the mount flags below. A plain, flag-free
-mount produces failures in each that look exactly like real defects and are not.
+Use the mount flags below for both suites. A mount without them produces failures that look
+exactly like real defects and are not.
 
-**`--acl` decides whether pjdfstest passes.** `open(path, O_CREAT, 0000)` must
-create a file with mode `0000`. Without `--acl`, mountOS stores that as `0644`,
-because a zero mode is treated as "unset" and a default applied. `--acl` (and
-`--umask`, and the explicit `--null-permissions`) turn on exact mode preservation.
-
-Every non-zero mode round-trips correctly either way, so the symptom is narrow and
-easy to misread as a create-path defect. Check the mount flags before you file a
-bug. A one-line assertion catches it in a second rather than after an 84-second
-suite run:
+**Mode `0000` must stay `0000`.** `open(path, O_CREAT, 0000)` must create a file with mode
+`0000`. From release 1.33, a mount does this by default. A mount with
+`--null-permissions=false`, or a client older than 1.33 without `--acl`, `--umask` or
+`--null-permissions`, shows `0644` for the file, and pjdfstest `open/26.t` fails. Check the
+client version and the mount flags before you file a bug. `--acl` is still necessary for the
+ACL tests. This check takes a second:
 
 ```bash
 python3 -c 'import os;os.close(os.open(".m",os.O_CREAT|os.O_WRONLY,0o000))'
@@ -78,9 +75,10 @@ mountos mount /mnt/mountos \
 Credentials come from `MOUNTOS_ACCESS_KEY_ID`, `MOUNTOS_SECRET_ACCESS_KEY`, and
 `MOUNTOS_DISCOVERY_URL`. Two environment notes that cost real time when missed:
 
-- **`HOME` must be set.** Under a root shell with no `HOME` (a remote command
-  runner, some CI agents) the client cannot resolve its cache directory and the
-  mount fails with `no readiness signal`, which does not name the cause.
+- **`HOME` on a client older than 1.33.** Under a root shell with no `HOME` (a remote command
+  runner, some CI agents), an older client cannot resolve its cache directory and the mount
+  fails with `no readiness signal`. Set `HOME`, or use 1.33 or later, which takes the home
+  folder from the user database.
 - **Run the suites on a machine outside the deployment's own network.** Discovery
   hands the client the cluster's client-facing address, and most clouds do not
   route an instance's public address back inside the same virtual network.
@@ -159,8 +157,8 @@ modules. Judge on failures, not on skips.
 
 Before filing anything, rule out the two cheap causes:
 
-1. **Mount configuration.** Re-read the flags above. `--acl` alone accounts for a
-   pjdfstest failure that reads exactly like a create-path bug.
+1. **Mount configuration.** Re-read the flags above. A client older than 1.33 without
+   `--acl` gives a pjdfstest failure that reads exactly like a create-path bug.
 2. **The test host.** Confirm the suite passes on a local filesystem on the same
    host. If it fails there too, the finding is about the host, not mountOS.
 

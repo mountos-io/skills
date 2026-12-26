@@ -4,17 +4,17 @@ The `mountos-io/deployment` package supports `aws`, `gcp`, and `azure` behind th
 targets and the same bootstrap scripts. The **confidence** in each is not the same. Say so
 to the operator before an unattended apply.
 
-## What is proven, and how
+## What was run
 
 | Cloud | Level | What that means |
 | --- | --- | --- |
-| AWS | Deployed and verified end to end | Hub, region, three-node quorum, volume, and a real mount from an external client. Every item in [pitfalls.md](pitfalls.md) was found here. |
-| GCP | Configuration-validated only | The graph is schema-correct and lints clean. It has not been applied against a real project. |
-| Azure | Configuration-validated only | Same as GCP. Not applied against a real subscription. |
+| AWS | Applied to a real account | Region nodes, block storage, and a mount from outside the network. Verify the hub layout that you use. |
+| GCP | Templates provided | Verify them in your own project before production use. |
+| Azure | Templates provided | Verify them in your own subscription before production use. |
 
 The service-side root causes behind the pitfalls list are in shared code, so they apply to
-every cloud. The AWS-proven fixes have been ported to the GCP and Azure trees. The **port**
-is unverified at runtime, which is a different claim from the fixes being wrong.
+every cloud. The GCP and Azure trees carry the same fixes as the AWS tree. Verify each one in your own
+deployment.
 
 ## Checklist when you apply on GCP or Azure
 

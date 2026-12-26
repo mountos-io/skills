@@ -26,11 +26,10 @@ must carry the same prefix that the infrastructure created.
 **Invariant:** every node registered, and the metadata cluster has a real quorum.
 
 - The metadata cluster reports ready.
-- The node list shows every dataserv node **and** every gcserv node, healthy, at the version
-  you expect. A missing gcserv is the port collision in [pitfalls.md](pitfalls.md) item 3.
-- Exactly one dataserv node is the leader, and the others are joined to it. One node
-  claiming leadership while the others loop on a join error is a single-node metadata
-  cluster pretending to be a quorum.
+- The node list shows every mountos.data node **and** every mountos.gc node, healthy, at the version
+  you expect. A missing mountos.gc is the port collision in [pitfalls.md](pitfalls.md) item 3.
+- All mountos.data nodes are joined in one cluster. A node that formed a cluster alone, while
+  the others loop on a join error, is a single-node metadata cluster pretending to be a quorum.
 - The advertised addresses are **two distinct addresses** per node, one public and one
   private, and the peer address used for replication is the private one. One address in
   both roles is [pitfalls.md](pitfalls.md) item 1.
@@ -57,7 +56,8 @@ intended, and a key pair was issued.
 
 - Mount from a machine **outside** the deployment network.
 - Write a file, read it back, and compare the content, not only the size.
-- Confirm the object appears in the backing store.
+- Run `mountos sync <mount-path>`, then confirm the object appears in the backing store. By
+  default, close can return before the upload is complete.
 - Unmount and remount, then read the same file again. This catches state that only existed
   in the client's cache.
 
@@ -65,10 +65,10 @@ A successful mount command alone proves discovery and auth, not the data path.
 
 ## Block storage network tuning
 
-**Invariant:** every blockserv host has the network tuning from the host network tuning
+**Invariant:** every mountos.block host has the network tuning from the host network tuning
 section in [runbook.md](runbook.md).
 
-- Open each blockserv node in the admin dashboard. The node detail shows these rows:
+- Open each mountos.block node in the admin dashboard. The node detail shows these rows:
 
   | Row | Metadata key | Value |
   | --- | --- | --- |
@@ -100,7 +100,8 @@ section in [runbook.md](runbook.md).
   the target values. It shows the congestion control of the block data connections and the
   system default as two values. When a per-process override sets the congestion control, the
   message names that override as the source of the value. At startup, the node also writes
-  `host network tuning below target` to its log.
+  `host network tuning below target` to its log. A second health alert reports UDP socket buffer limits below target. Its text gives
+  the values to set.
 - A client session shows a "Network Tuning" section in the admin dashboard. It shows the
   client host's settings. Use it when one client is slow and the others are not. On
   Windows, the section shows "not supported". On other systems, the client uses the same
@@ -117,10 +118,10 @@ Re-assert the specific thing you changed. Concretely:
 | An advertised address | Two distinct addresses discovered per node, and replication using the private one |
 | A firewall rule | The specific port is reachable between the specific pair of hosts, tested directly |
 | A service port | The service is listening on the new port **and** its derived RPC port is where the firewall expects it |
-| The node count | Leader elected, and every node joined, not just every node healthy |
+| The node count | Every node joined to the same cluster, not just every node healthy |
 | A binary version | The running version reported by the service itself, on every node, not the version you installed |
 | A database pool setting | Total connections across every service against the database's own limit |
-| Host network tuning | "Network Tuned" is "Yes" on every blockserv node (metadata `net_tuned` = `true`), and no "Host network tuning below target" alert is open |
+| Host network tuning | "Network Tuned" is "Yes" on every mountos.block node (metadata `net_tuned` = `true`), and no "Host network tuning below target" alert is open |
 
 ## Before you report a stage complete
 
