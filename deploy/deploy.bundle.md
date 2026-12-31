@@ -93,8 +93,8 @@ Enough to route correctly. The live documentation is authoritative for the detai
   boundary at serving time.
 - The server program names (`mountos.hub`, `mountos.meta`, `mountos.gc`, `mountos.block`) and
   `mountos.pfkit` apply from mountOS release 1.33. Metadata server versions up to 1.32.1
-  have the program name `mountos.data` (1.32.0 and 1.32.1) or `mountos-dataserv` (older),
-  not `mountos.meta`.
+  have the program name `mountos.data` (1.32.0 and 1.32.1) or `dataserv` (older, in the
+  package `mountos-dataserv`), not `mountos.meta`.
 - The client binary is `mountos`. It discovers at the hub, then talks to the owning metadata
   cluster directly.
 
