@@ -26,11 +26,11 @@ must carry the same prefix that the infrastructure created.
 **Invariant:** every node registered, and the metadata cluster has a real quorum.
 
 - The metadata cluster reports ready.
-- The node list shows every mountos.data node **and** every mountos.gc node, healthy, at the version
+- The node list shows every mountos.meta node **and** every mountos.gc node, healthy, at the version
   you expect. A missing mountos.gc is the port collision in [pitfalls.md](pitfalls.md) item 3.
-- All mountos.data nodes are joined in one cluster. A node that formed a cluster alone, while
+- All mountos.meta nodes are joined in one cluster. A node that formed a cluster alone, while
   the others loop on a join error, is a single-node metadata cluster pretending to be a quorum.
-  Run `sudo /usr/local/bin/mountos.data raft` on each data node. Each node must show the same
+  Run `sudo /usr/local/bin/mountos.meta raft` on each data node. Each node must show the same
   `Coordinator` and all data nodes under `Nodes`.
 - The advertised addresses are **two distinct addresses** per node, one public and one
   private, and the peer address used for replication is the private one. One address in

@@ -11,6 +11,12 @@ The skill loads current documentation from https://mountos.io on every use, so i
 mountOS releases without a release here. A release here means the operational guidance
 changed.
 
+## 3.0.0
+
+- The metadata server program and package are `mountos.meta`. Commands and diagrams use this
+  name. Metadata server versions 1.32.0 and 1.32.1 have the name `mountos.data`. Check service
+  files and scripts that use that name.
+
 ## 2.0.1
 
 The guidance agrees with the current deployment package:

@@ -1,7 +1,7 @@
 ---
 name: deploy
-description: Deploy, verify, and operate a self-hosted mountOS storage system, and mount its volumes. Use for any task that mentions mountOS, mountos.hub/mountos.data/mountos.gc/mountos.block, a mountOS hub, region, metadata cluster, storage, volume, or access key; for standing up mountOS on AWS, GCP, or Azure with the mountos-io/deployment Terraform package; for explaining or diagramming the mountOS architecture and how its components interact; for mounting a mountOS volume on Linux, macOS, or Windows, including /etc/fstab and the mount helper; and for diagnosing a deployment that looks healthy but does not work.
-version: 2.0.1
+description: Deploy, verify, and operate a self-hosted mountOS storage system, and mount its volumes. Use for any task that mentions mountOS, mountos.hub/mountos.meta/mountos.gc/mountos.block, a mountOS hub, region, metadata cluster, storage, volume, or access key; for standing up mountOS on AWS, GCP, or Azure with the mountos-io/deployment Terraform package; for explaining or diagramming the mountOS architecture and how its components interact; for mounting a mountOS volume on Linux, macOS, or Windows, including /etc/fstab and the mount helper; and for diagnosing a deployment that looks healthy but does not work.
+version: 3.0.0
 license: Apache-2.0
 ---
 
@@ -82,13 +82,15 @@ Enough to route correctly. The live documentation is authoritative for the detai
 - A **region** belongs to one account and owns one database and one secret store. It holds
   storages, each pointing at an S3-compatible or Azure object store.
 - A **metadata cluster** partitions volume load inside a region. It shares the region's
-  database and secret store. `mountos.data`, `mountos.gc`, `mountos.block`, and the gateways are
+  database and secret store. `mountos.meta`, `mountos.gc`, `mountos.block`, and the gateways are
   metadata-cluster-scoped. Creating a region auto-creates its default metadata cluster,
   named `uno`.
 - A **volume** lives in one region on exactly one storage. Its data does not cross a region
   boundary at serving time.
-- The server program names (`mountos.hub`, `mountos.data`, `mountos.gc`, `mountos.block`) and
-  `mountos.pfkit` apply from mountOS release 1.33.
+- The server program names (`mountos.hub`, `mountos.meta`, `mountos.gc`, `mountos.block`) and
+  `mountos.pfkit` apply from mountOS release 1.33. Metadata server versions up to 1.32.1
+  have the program name `mountos.data` (1.32.0 and 1.32.1) or `mountos-dataserv` (older),
+  not `mountos.meta`.
 - The client binary is `mountos`. It discovers at the hub, then talks to the owning metadata
   cluster directly.
 
@@ -123,7 +125,7 @@ starts. Do not treat "the command exited 0" as the assertion.
    can read back the metadata cluster id, a UUID. You need this value for the next stage.
 4. **Region services.** Seed the region secrets, then put the metadata cluster id into the
    deployment configuration and apply again. Assertion: metadata cluster `uno` reports
-   ready, and the node list shows every mountos.data and mountos.gc node healthy.
+   ready, and the node list shows every mountos.meta and mountos.gc node healthy.
 5. **Storage and volume.** Register the object store as a storage, create a volume on it,
    then generate a volume access key pair. Assertion: the volume reads back and the key
    pair is returned once.

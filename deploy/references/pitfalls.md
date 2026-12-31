@@ -39,9 +39,9 @@ Accept only the "already installed" answer as success. Retry a different error a
 number of times, then stop the start and keep the log. Do not prefix the `ExecStartPre=` line
 with `-`, because that hides each error. The boot scripts of the deployment package do this.
 They never run `db migrate`. It affects mountos.hub against the admin database and
-mountos.data against the region database, and it appears only on the **second** start.
+mountos.meta against the region database, and it appears only on the **second** start.
 
-## 3. Co-located mountos.gc and mountos.data collide on one port
+## 3. Co-located mountos.gc and mountos.meta collide on one port
 
 They share one environment file and neither sets the HTTP port, so both bind the same
 health and metrics port. Whichever loses crash-loops, invisibly, while the node still

@@ -1,4 +1,4 @@
-# mountOS deploy skill (single-file bundle, version 2.0.1)
+# mountOS deploy skill (single-file bundle, version 3.0.0)
 
 This file is the entire skill in one document: the entry point followed by every
 reference it links to. It exists for agents that cannot follow relative links or read
@@ -86,13 +86,15 @@ Enough to route correctly. The live documentation is authoritative for the detai
 - A **region** belongs to one account and owns one database and one secret store. It holds
   storages, each pointing at an S3-compatible or Azure object store.
 - A **metadata cluster** partitions volume load inside a region. It shares the region's
-  database and secret store. `mountos.data`, `mountos.gc`, `mountos.block`, and the gateways are
+  database and secret store. `mountos.meta`, `mountos.gc`, `mountos.block`, and the gateways are
   metadata-cluster-scoped. Creating a region auto-creates its default metadata cluster,
   named `uno`.
 - A **volume** lives in one region on exactly one storage. Its data does not cross a region
   boundary at serving time.
-- The server program names (`mountos.hub`, `mountos.data`, `mountos.gc`, `mountos.block`) and
-  `mountos.pfkit` apply from mountOS release 1.33.
+- The server program names (`mountos.hub`, `mountos.meta`, `mountos.gc`, `mountos.block`) and
+  `mountos.pfkit` apply from mountOS release 1.33. Metadata server versions up to 1.32.1
+  have the program name `mountos.data` (1.32.0 and 1.32.1) or `mountos-dataserv` (older),
+  not `mountos.meta`.
 - The client binary is `mountos`. It discovers at the hub, then talks to the owning metadata
   cluster directly.
 
@@ -127,7 +129,7 @@ starts. Do not treat "the command exited 0" as the assertion.
    can read back the metadata cluster id, a UUID. You need this value for the next stage.
 4. **Region services.** Seed the region secrets, then put the metadata cluster id into the
    deployment configuration and apply again. Assertion: metadata cluster `uno` reports
-   ready, and the node list shows every mountos.data and mountos.gc node healthy.
+   ready, and the node list shows every mountos.meta and mountos.gc node healthy.
 5. **Storage and volume.** Register the object store as a storage, create a volume on it,
    then generate a volume access key pair. Assertion: the volume reads back and the key
    pair is returned once.
@@ -225,7 +227,7 @@ flowchart TB
     REGIONDB[("region database")]
     REGIONVAULT[["region secret store"]]
     subgraph UNO["Metadata cluster uno"]
-      DS["mountos.data x3<br/>metadata + client sessions"]
+      DS["mountos.meta x3<br/>metadata + client sessions"]
       GC["mountos.gc<br/>background reclaim"]
       BS["mountos.block<br/>optional block byte plane"]
     end
@@ -260,8 +262,8 @@ Read the diagram this way:
 - The client contacts the hub **once**, to discover. After that it talks to the owning
   metadata cluster directly. The hub is not in the data path.
 - The client reads and writes object bytes **itself**, straight to the backing store. Only
-  metadata goes through mountos.data. This drives firewall and sizing decisions: the object
-  store must be reachable from every client host, not only from the fleet, and mountos.data is
+  metadata goes through mountos.meta. This drives firewall and sizing decisions: the object
+  store must be reachable from every client host, not only from the fleet, and mountos.meta is
   not sized for user byte throughput. Block-backed volumes are the exception; their bytes go
   through mountos.block.
 - A region owns exactly one database and one secret store. A metadata cluster owns neither.
@@ -281,7 +283,7 @@ flowchart LR
 
   subgraph DATA["Data plane"]
     C["mountos client"]
-    D["mountos.data"]
+    D["mountos.meta"]
     B["mountos.block"]
     O[("object store")]
     C -->|"metadata<br/>encrypted transport, volume access key"| D
@@ -313,7 +315,7 @@ sequenceDiagram
   participant TF as deployment package
   participant HUB as mountos.hub
   participant SDK as Admin SDK
-  participant DS as mountos.data fleet
+  participant DS as mountos.meta fleet
 
   OP->>TF: make apply
   TF->>HUB: create substrate, boot hub
@@ -331,7 +333,7 @@ sequenceDiagram
   OP->>TF: make region-bootstrap
   TF->>TF: seed region secrets, fan out service verifiers
   OP->>TF: set metadata cluster id, make apply
-  TF->>DS: boot mountos.data and mountos.gc
+  TF->>DS: boot mountos.meta and mountos.gc
   DS->>HUB: register over internal RPC
   HUB-->>OP: metadata cluster uno ready, nodes healthy
 
@@ -351,7 +353,7 @@ sequenceDiagram
   participant U as User process
   participant C as mountos client
   participant H as mountos.hub
-  participant D as mountos.data
+  participant D as mountos.meta
   participant S as object store
 
   C->>H: discover, volume access key id
@@ -374,19 +376,19 @@ Three properties that drive deployment decisions:
   not route an instance's public address back inside the network. Test from outside.
 - The hub is out of the path after discovery, so hub sizing follows admin and discovery
   traffic, not user I/O.
-- The object bytes never traverse mountos.data. The client talks to the object store itself, so
-  every client host needs reachability to that store, and mountos.data is sized for metadata
+- The object bytes never traverse mountos.meta. The client talks to the object store itself, so
+  every client host needs reachability to that store, and mountos.meta is sized for metadata
   rate rather than throughput.
 
 ### Replication inside a metadata cluster
 
-mountos.data nodes in one metadata cluster replicate for fault tolerance. This is where most
+mountos.meta nodes in one metadata cluster replicate for fault tolerance. This is where most
 first-deployment failures live.
 
 ```mermaid
 flowchart LR
-  N1["mountos.data A"] <-->|"replication, private address, APP_PORT+1"| N2["mountos.data B"]
-  N2 <-->|"replication"| N3["mountos.data C"]
+  N1["mountos.meta A"] <-->|"replication, private address, APP_PORT+1"| N2["mountos.meta B"]
+  N2 <-->|"replication"| N3["mountos.meta C"]
   N1 <-->|"replication"| N3
   N2 -.->|"JOIN handshake, peer RPC, APP_PORT+2"| N1
   N3 -.->|"JOIN handshake, peer RPC"| N1
@@ -569,9 +571,9 @@ Accept only the "already installed" answer as success. Retry a different error a
 number of times, then stop the start and keep the log. Do not prefix the `ExecStartPre=` line
 with `-`, because that hides each error. The boot scripts of the deployment package do this.
 They never run `db migrate`. It affects mountos.hub against the admin database and
-mountos.data against the region database, and it appears only on the **second** start.
+mountos.meta against the region database, and it appears only on the **second** start.
 
-### 3. Co-located mountos.gc and mountos.data collide on one port
+### 3. Co-located mountos.gc and mountos.meta collide on one port
 
 They share one environment file and neither sets the HTTP port, so both bind the same
 health and metrics port. Whichever loses crash-loops, invisibly, while the node still
@@ -759,7 +761,7 @@ some packages and not others. Set versions in `terraform.tfvars`:
 | Variable | Packages | Clouds |
 | --- | --- | --- |
 | `hub_version` | mountos.hub | all |
-| `data_version` | mountos.data and mountos.gc | all |
+| `data_version` | mountos.meta and mountos.gc | all |
 | `block_version` | mountos.block | all |
 | `client_version` | the mountos client on the test client | AWS |
 | `pfkit_version` | mountos.pfkit | AWS |
@@ -866,12 +868,12 @@ metadata-cluster-scoped service registers into it. That happens in stage 4.
 ### Stage 4: region services
 
 Seed the region secret store first. Then give Terraform the metadata cluster id, the
-mountos.data count, the arena size, and the region database and secret-store choices:
+mountos.meta count, the arena size, and the region database and secret-store choices:
 
 ```
 make region-bootstrap   # seeds the region store, exchanges service verifiers both ways
 ## set region_cluster_id and dataserv_count in terraform.tfvars
-make apply              # makes the mountos.data fleet
+make apply              # makes the mountos.meta fleet
 ```
 
 For a provisioned region database, copy its values from `terraform output` into `answers.env`
@@ -879,18 +881,18 @@ before `make region-bootstrap`.
 
 Decisions in this stage:
 
-- **mountos.data count.** Three nodes give a real quorum. One node works for a throwaway test
+- **mountos.meta count.** Three nodes give a real quorum. One node works for a throwaway test
   but has no failure tolerance.
 - **arena size.** Size it to the metadata working set. The published rule is roughly five
   million files per GiB of arena, and that is the number to plan against. As a bring-up
   starting point before you know the working set, about half the machine's memory is a
   reasonable placeholder. Confirm the value the service actually adopted in its own startup
   log rather than assuming the configured value took effect.
-- **mountos.gc placement.** mountos.gc runs on the mountos.data nodes. It needs its own HTTP
+- **mountos.gc placement.** mountos.gc runs on the mountos.meta nodes. It needs its own HTTP
   port and its own RPC port. See [pitfalls.md](#reference-pitfalls), item 3.
 
-**Assertion:** metadata cluster `uno` reports ready, the node list shows every mountos.data and mountos.gc
-node healthy at the expected version, and all mountos.data nodes are joined in one cluster. A node that formed a cluster alone,
+**Assertion:** metadata cluster `uno` reports ready, the node list shows every mountos.meta and mountos.gc
+node healthy at the expected version, and all mountos.meta nodes are joined in one cluster. A node that formed a cluster alone,
 while the others loop on a join error, is a real failure. See [verification.md](#reference-verification).
 
 ### Stage 5: storage and volume
@@ -1036,7 +1038,7 @@ first. They name the order.
 - **Schema migration.** A release can change the database schema. A node never migrates the
   database at boot. Migrate as one operator step, with the server packages of the new release
   and the environment of each service: `mountos.hub db migrate` for the admin database, then
-  `mountos.data db migrate` for each region.
+  `mountos.meta db migrate` for each region.
 - **Later releases** (when the notes allow a rolling upgrade). Keep each version variable at an
   exact number, change one package at a time, and read `terraform plan` before each apply. The
   order is: schema migration, `hub_version`, `data_version`, `block_version` (with
@@ -1116,11 +1118,11 @@ must carry the same prefix that the infrastructure created.
 **Invariant:** every node registered, and the metadata cluster has a real quorum.
 
 - The metadata cluster reports ready.
-- The node list shows every mountos.data node **and** every mountos.gc node, healthy, at the version
+- The node list shows every mountos.meta node **and** every mountos.gc node, healthy, at the version
   you expect. A missing mountos.gc is the port collision in [pitfalls.md](#reference-pitfalls) item 3.
-- All mountos.data nodes are joined in one cluster. A node that formed a cluster alone, while
+- All mountos.meta nodes are joined in one cluster. A node that formed a cluster alone, while
   the others loop on a join error, is a single-node metadata cluster pretending to be a quorum.
-  Run `sudo /usr/local/bin/mountos.data raft` on each data node. Each node must show the same
+  Run `sudo /usr/local/bin/mountos.meta raft` on each data node. Each node must show the same
   `Coordinator` and all data nodes under `Nodes`.
 - The advertised addresses are **two distinct addresses** per node, one public and one
   private, and the peer address used for replication is the private one. One address in

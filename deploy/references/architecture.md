@@ -28,7 +28,7 @@ flowchart TB
     REGIONDB[("region database")]
     REGIONVAULT[["region secret store"]]
     subgraph UNO["Metadata cluster uno"]
-      DS["mountos.data x3<br/>metadata + client sessions"]
+      DS["mountos.meta x3<br/>metadata + client sessions"]
       GC["mountos.gc<br/>background reclaim"]
       BS["mountos.block<br/>optional block byte plane"]
     end
@@ -63,8 +63,8 @@ Read the diagram this way:
 - The client contacts the hub **once**, to discover. After that it talks to the owning
   metadata cluster directly. The hub is not in the data path.
 - The client reads and writes object bytes **itself**, straight to the backing store. Only
-  metadata goes through mountos.data. This drives firewall and sizing decisions: the object
-  store must be reachable from every client host, not only from the fleet, and mountos.data is
+  metadata goes through mountos.meta. This drives firewall and sizing decisions: the object
+  store must be reachable from every client host, not only from the fleet, and mountos.meta is
   not sized for user byte throughput. Block-backed volumes are the exception; their bytes go
   through mountos.block.
 - A region owns exactly one database and one secret store. A metadata cluster owns neither.
@@ -84,7 +84,7 @@ flowchart LR
 
   subgraph DATA["Data plane"]
     C["mountos client"]
-    D["mountos.data"]
+    D["mountos.meta"]
     B["mountos.block"]
     O[("object store")]
     C -->|"metadata<br/>encrypted transport, volume access key"| D
@@ -116,7 +116,7 @@ sequenceDiagram
   participant TF as deployment package
   participant HUB as mountos.hub
   participant SDK as Admin SDK
-  participant DS as mountos.data fleet
+  participant DS as mountos.meta fleet
 
   OP->>TF: make apply
   TF->>HUB: create substrate, boot hub
@@ -134,7 +134,7 @@ sequenceDiagram
   OP->>TF: make region-bootstrap
   TF->>TF: seed region secrets, fan out service verifiers
   OP->>TF: set metadata cluster id, make apply
-  TF->>DS: boot mountos.data and mountos.gc
+  TF->>DS: boot mountos.meta and mountos.gc
   DS->>HUB: register over internal RPC
   HUB-->>OP: metadata cluster uno ready, nodes healthy
 
@@ -154,7 +154,7 @@ sequenceDiagram
   participant U as User process
   participant C as mountos client
   participant H as mountos.hub
-  participant D as mountos.data
+  participant D as mountos.meta
   participant S as object store
 
   C->>H: discover, volume access key id
@@ -177,19 +177,19 @@ Three properties that drive deployment decisions:
   not route an instance's public address back inside the network. Test from outside.
 - The hub is out of the path after discovery, so hub sizing follows admin and discovery
   traffic, not user I/O.
-- The object bytes never traverse mountos.data. The client talks to the object store itself, so
-  every client host needs reachability to that store, and mountos.data is sized for metadata
+- The object bytes never traverse mountos.meta. The client talks to the object store itself, so
+  every client host needs reachability to that store, and mountos.meta is sized for metadata
   rate rather than throughput.
 
 ## Replication inside a metadata cluster
 
-mountos.data nodes in one metadata cluster replicate for fault tolerance. This is where most
+mountos.meta nodes in one metadata cluster replicate for fault tolerance. This is where most
 first-deployment failures live.
 
 ```mermaid
 flowchart LR
-  N1["mountos.data A"] <-->|"replication, private address, APP_PORT+1"| N2["mountos.data B"]
-  N2 <-->|"replication"| N3["mountos.data C"]
+  N1["mountos.meta A"] <-->|"replication, private address, APP_PORT+1"| N2["mountos.meta B"]
+  N2 <-->|"replication"| N3["mountos.meta C"]
   N1 <-->|"replication"| N3
   N2 -.->|"JOIN handshake, peer RPC, APP_PORT+2"| N1
   N3 -.->|"JOIN handshake, peer RPC"| N1

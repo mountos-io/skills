@@ -38,7 +38,7 @@ some packages and not others. Set versions in `terraform.tfvars`:
 | Variable | Packages | Clouds |
 | --- | --- | --- |
 | `hub_version` | mountos.hub | all |
-| `data_version` | mountos.data and mountos.gc | all |
+| `data_version` | mountos.meta and mountos.gc | all |
 | `block_version` | mountos.block | all |
 | `client_version` | the mountos client on the test client | AWS |
 | `pfkit_version` | mountos.pfkit | AWS |
@@ -145,12 +145,12 @@ metadata-cluster-scoped service registers into it. That happens in stage 4.
 ## Stage 4: region services
 
 Seed the region secret store first. Then give Terraform the metadata cluster id, the
-mountos.data count, the arena size, and the region database and secret-store choices:
+mountos.meta count, the arena size, and the region database and secret-store choices:
 
 ```
 make region-bootstrap   # seeds the region store, exchanges service verifiers both ways
 # set region_cluster_id and dataserv_count in terraform.tfvars
-make apply              # makes the mountos.data fleet
+make apply              # makes the mountos.meta fleet
 ```
 
 For a provisioned region database, copy its values from `terraform output` into `answers.env`
@@ -158,18 +158,18 @@ before `make region-bootstrap`.
 
 Decisions in this stage:
 
-- **mountos.data count.** Three nodes give a real quorum. One node works for a throwaway test
+- **mountos.meta count.** Three nodes give a real quorum. One node works for a throwaway test
   but has no failure tolerance.
 - **arena size.** Size it to the metadata working set. The published rule is roughly five
   million files per GiB of arena, and that is the number to plan against. As a bring-up
   starting point before you know the working set, about half the machine's memory is a
   reasonable placeholder. Confirm the value the service actually adopted in its own startup
   log rather than assuming the configured value took effect.
-- **mountos.gc placement.** mountos.gc runs on the mountos.data nodes. It needs its own HTTP
+- **mountos.gc placement.** mountos.gc runs on the mountos.meta nodes. It needs its own HTTP
   port and its own RPC port. See [pitfalls.md](pitfalls.md), item 3.
 
-**Assertion:** metadata cluster `uno` reports ready, the node list shows every mountos.data and mountos.gc
-node healthy at the expected version, and all mountos.data nodes are joined in one cluster. A node that formed a cluster alone,
+**Assertion:** metadata cluster `uno` reports ready, the node list shows every mountos.meta and mountos.gc
+node healthy at the expected version, and all mountos.meta nodes are joined in one cluster. A node that formed a cluster alone,
 while the others loop on a join error, is a real failure. See [verification.md](verification.md).
 
 ## Stage 5: storage and volume
@@ -315,7 +315,7 @@ first. They name the order.
 - **Schema migration.** A release can change the database schema. A node never migrates the
   database at boot. Migrate as one operator step, with the server packages of the new release
   and the environment of each service: `mountos.hub db migrate` for the admin database, then
-  `mountos.data db migrate` for each region.
+  `mountos.meta db migrate` for each region.
 - **Later releases** (when the notes allow a rolling upgrade). Keep each version variable at an
   exact number, change one package at a time, and read `terraform plan` before each apply. The
   order is: schema migration, `hub_version`, `data_version`, `block_version` (with
