@@ -15,7 +15,8 @@ Confirm these with the operator. Do not infer them.
 - **Hub domain.** A name the operator controls, resolvable to the hub. Clients are given
   this name as their discovery URL, so it is hard to change later.
 - **Secret store.** The cloud-native store is the default and the recommendation. The other
-  option is a HashiCorp Vault that the operator already runs. This flow never installs one.
+  option is a HashiCorp Vault or OpenBao that the operator already runs (provider `hashicorp`,
+  alias `openbao`). This flow never installs one.
 - **Database.** A managed PostgreSQL the operator already runs is the recommended
   production path. The package can also provision one.
 - **Mode.** Production or non-production. Non-production relaxes high-availability and

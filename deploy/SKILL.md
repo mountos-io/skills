@@ -142,9 +142,9 @@ and [references/verification.md](references/verification.md).
   by design. `apply` can replace running nodes, so read the plan first. Run the bootstrap
   scripts again only on the host that has their local secret files. Decommissioning is a
   separate human decision.
-- **Never install or launch HashiCorp Vault as part of this flow**, and never suggest it.
-  The supported secret stores are the cloud-native one (recommended) or a Vault the
-  operator already brings and operates.
+- **Never install or launch HashiCorp Vault or OpenBao as part of this flow**, and never suggest it.
+  The supported secret stores are the cloud-native one (recommended) or a Vault or
+  OpenBao the operator already brings and operates (provider `hashicorp`, alias `openbao`).
 - **Never handle the operator's secrets.** The admin private key is the root credential.
   Do not print it, commit it, paste it into chat, or write it into instance configuration,
   Terraform variables, or state. Volume access keys are the same. Ask the operator to place

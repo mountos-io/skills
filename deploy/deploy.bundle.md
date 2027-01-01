@@ -146,9 +146,9 @@ and [references/verification.md](#reference-verification).
   by design. `apply` can replace running nodes, so read the plan first. Run the bootstrap
   scripts again only on the host that has their local secret files. Decommissioning is a
   separate human decision.
-- **Never install or launch HashiCorp Vault as part of this flow**, and never suggest it.
-  The supported secret stores are the cloud-native one (recommended) or a Vault the
-  operator already brings and operates.
+- **Never install or launch HashiCorp Vault or OpenBao as part of this flow**, and never suggest it.
+  The supported secret stores are the cloud-native one (recommended) or a Vault or
+  OpenBao the operator already brings and operates (provider `hashicorp`, alias `openbao`).
 - **Never handle the operator's secrets.** The admin private key is the root credential.
   Do not print it, commit it, paste it into chat, or write it into instance configuration,
   Terraform variables, or state. Volume access keys are the same. Ask the operator to place
@@ -738,7 +738,8 @@ Confirm these with the operator. Do not infer them.
 - **Hub domain.** A name the operator controls, resolvable to the hub. Clients are given
   this name as their discovery URL, so it is hard to change later.
 - **Secret store.** The cloud-native store is the default and the recommendation. The other
-  option is a HashiCorp Vault that the operator already runs. This flow never installs one.
+  option is a HashiCorp Vault or OpenBao that the operator already runs (provider `hashicorp`,
+  alias `openbao`). This flow never installs one.
 - **Database.** A managed PostgreSQL the operator already runs is the recommended
   production path. The package can also provision one.
 - **Mode.** Production or non-production. Non-production relaxes high-availability and
